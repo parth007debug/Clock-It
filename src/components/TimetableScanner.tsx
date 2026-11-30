@@ -1,4 +1,4 @@
- 'use client';
+'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
 
@@ -27,6 +27,23 @@ const PREFS_KEY = 'clock_it_timetable_prefs_v1';
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+const SAMPLE_TIMETABLE: ParsedTimetable = {
+	batches: ['AIDS 1', 'AIDS 2', 'AIDS 3'],
+	electives: ['German', 'French'],
+	slots: [
+		{ day: 'Mon', time: '09:00 - 10:00', subject: 'Discrete Mathematics', batch: null, elective: null, hours: 1, isCore: true },
+		{ day: 'Mon', time: '10:00 - 12:00', subject: 'Digital Logic Design Lab', batch: 'AIDS 1', elective: null, hours: 2, isCore: true },
+		{ day: 'Mon', time: '10:00 - 12:00', subject: 'Digital Logic Design Lab', batch: 'AIDS 2', elective: null, hours: 2, isCore: true },
+		{ day: 'Mon', time: '10:00 - 12:00', subject: 'Digital Logic Design Lab', batch: 'AIDS 3', elective: null, hours: 2, isCore: true },
+		{ day: 'Tue', time: '11:00 - 12:00', subject: 'German', batch: null, elective: 'German', hours: 1, isCore: true },
+		{ day: 'Tue', time: '11:00 - 12:00', subject: 'French', batch: null, elective: 'French', hours: 1, isCore: true },
+		{ day: 'Wed', time: '09:30 - 10:30', subject: 'Engineering Mathematics', batch: null, elective: null, hours: 1, isCore: true },
+		{ day: 'Thu', time: '10:00 - 11:00', subject: 'Engineering Physics', batch: null, elective: null, hours: 1, isCore: true },
+		{ day: 'Fri', time: '02:00 - 04:00', subject: 'Mini Project / Mentoring', batch: null, elective: null, hours: 2, isCore: false },
+		{ day: 'Sat', time: '09:00 - 10:00', subject: 'Technical & Professional Communication', batch: null, elective: null, hours: 1, isCore: true },
+	],
+};
+
 function normalizeDay(value: string | undefined | null): string {
 	return (value || '').trim().slice(0, 3).toLowerCase();
 }
@@ -37,7 +54,14 @@ function normalizeToken(value: string | undefined | null): string {
 
 function isSharedToken(value: string | undefined | null): boolean {
 	const norm = normalizeToken(value);
-	return !norm || norm === 'all' || norm === 'all batches' || norm === 'both' || norm === 'none' || norm === 'null';
+	return (
+		!norm ||
+		norm === 'all' ||
+		norm === 'all batches' ||
+		norm === 'both' ||
+		norm === 'none' ||
+		norm === 'null'
+	);
 }
 
 export default function TimetableScanner({ onMarkAttendance }: TimetableScannerProps) {
@@ -92,6 +116,27 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 		}
 	}, [selectedBatch, selectedElective, includeNonCore]);
 
+	function applyTimetableData(parsed: ParsedTimetable) {
+		setTimetable(parsed);
+		setError(null);
+		setSelectedBatch('ALL');
+		setSelectedElective('ALL');
+		setLoggedToday({});
+
+		const firstDayWithSlots = SHORT_DAYS.find((d) =>
+			parsed.slots.some((s) => normalizeDay(s.day) === normalizeDay(d))
+		);
+		if (firstDayWithSlots) {
+			setSelectedDay(firstDayWithSlots);
+		}
+
+		try {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+		} catch {
+			// Ignore storage errors
+		}
+	}
+
 	async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
 		const file = e.target.files?.[0];
 		if (!file) return;
@@ -128,29 +173,22 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 				slots: Array.isArray(data.slots) ? data.slots : [],
 			};
 
-			setTimetable(parsed);
-			setSelectedBatch('ALL');
-			setSelectedElective('ALL');
-			setLoggedToday({});
-
-			const firstDayWithSlots = SHORT_DAYS.find((d) =>
-				parsed.slots.some((s) => normalizeDay(s.day) === normalizeDay(d))
-			);
-			if (firstDayWithSlots) {
-				setSelectedDay(firstDayWithSlots);
-			}
-
-			try {
-				localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-			} catch {
-				// Ignore storage errors
-			}
+			applyTimetableData(parsed);
 		} catch (err: unknown) {
-			setError(err instanceof Error ? err.message : 'Failed to scan timetable.');
+			const raw = err instanceof Error ? err.message : 'Failed to scan timetable.';
+			const friendly =
+				raw.toLowerCase().includes('failed to fetch') || raw.toLowerCase().includes('network')
+					? 'Connection interrupted while uploading. Check your network, try a smaller/cropped image, or tap Load Sample to test the schedule.'
+					: raw;
+			setError(friendly);
 		} finally {
 			setUploading(false);
 			e.target.value = '';
 		}
+	}
+
+	function handleLoadSample() {
+		applyTimetableData(SAMPLE_TIMETABLE);
 	}
 
 	function handleClearTimetable() {
@@ -205,7 +243,15 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 					</p>
 				</div>
 
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-2 flex-wrap">
+					<button
+						type="button"
+						onClick={handleLoadSample}
+						className="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-medium text-neutral-200 hover:bg-neutral-700 transition"
+					>
+						Load Sample
+					</button>
+
 					{timetable && (
 						<button
 							type="button"
@@ -395,3 +441,4 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 		</section>
 	);
 }
+
