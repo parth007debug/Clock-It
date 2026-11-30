@@ -33,75 +33,13 @@ const SUBJECT_LIST = [
 	'French',
 ];
 
-function createDefaultSubjects(attended = 16, total = 18): Record<string, SubjectStats> {
+function createDefaultSubjects(attended = 0, total = 0): Record<string, SubjectStats> {
 	const map: Record<string, SubjectStats> = {};
 	for (const subj of SUBJECT_LIST) {
 		map[subj] = { attended, total };
 	}
 	return map;
 }
-
-const SAMPLE_ROSTER: StudentRecord[] = [
-	{
-		id: 'stu-01',
-		rollNo: 'AIDS-01',
-		name: 'Aarav Sharma',
-		batch: 'AIDS 1',
-		elective: 'German',
-		subjects: createDefaultSubjects(17, 18),
-	},
-	{
-		id: 'stu-02',
-		rollNo: 'AIDS-02',
-		name: 'Riya Deshmukh',
-		batch: 'AIDS 1',
-		elective: 'French',
-		subjects: {
-			...createDefaultSubjects(16, 18),
-			'Discrete Math': { attended: 12, total: 18 },
-			'Engg. Math': { attended: 13, total: 18 },
-		},
-	},
-	{
-		id: 'stu-03',
-		rollNo: 'AIDS-03',
-		name: 'Kabir Nair',
-		batch: 'AIDS 2',
-		elective: 'German',
-		subjects: {
-			...createDefaultSubjects(15, 18),
-			DLD: { attended: 11, total: 16 },
-		},
-	},
-	{
-		id: 'stu-04',
-		rollNo: 'AIDS-04',
-		name: 'Ananya Kulkarni',
-		batch: 'AIDS 2',
-		elective: 'French',
-		subjects: createDefaultSubjects(18, 18),
-	},
-	{
-		id: 'stu-05',
-		rollNo: 'AIDS-05',
-		name: 'Rohan Joshi',
-		batch: 'AIDS 3',
-		elective: 'German',
-		subjects: {
-			...createDefaultSubjects(14, 18),
-			'C/C++ (RP) Lab': { attended: 10, total: 16 },
-			'Engg. Physics': { attended: 12, total: 17 },
-		},
-	},
-	{
-		id: 'stu-06',
-		rollNo: 'AIDS-06',
-		name: 'Meera Patil',
-		batch: 'AIDS 3',
-		elective: 'French',
-		subjects: createDefaultSubjects(16, 18),
-	},
-];
 
 function calcPercentage(attended: number, total: number): number {
 	if (total <= 0) return 100;
@@ -124,7 +62,7 @@ export default function TeacherPortal() {
 	const [authError, setAuthError] = useState<string | null>(null);
 	const [signingIn, setSigningIn] = useState(false);
 
-	const [roster, setRoster] = useState<StudentRecord[]>(SAMPLE_ROSTER);
+	const [roster, setRoster] = useState<StudentRecord[]>([]);
 	const [selectedSubject, setSelectedSubject] = useState<string>('Discrete Math');
 	const [sessionHours, setSessionHours] = useState<number>(1);
 	const [batchFilter, setBatchFilter] = useState<string>('ALL');
@@ -165,7 +103,7 @@ export default function TeacherPortal() {
 			const saved = localStorage.getItem(STORAGE_KEY);
 			if (saved) {
 				const parsed = JSON.parse(saved);
-				if (Array.isArray(parsed?.roster) && parsed.roster.length > 0) {
+				if (Array.isArray(parsed?.roster)) {
 					setRoster(parsed.roster);
 				}
 				if (typeof parsed?.threshold === 'number') {
@@ -312,6 +250,27 @@ export default function TeacherPortal() {
 		setStatusBanner(
 			`Saved ${selectedSubject} (${sessionHours}h) attendance for ${entries.length} student(s).`
 		);
+	}
+
+	function handleRemoveStudent(studentId: string, studentName: string) {
+		setRoster((prev) => prev.filter((s) => s.id !== studentId));
+		setDraftSession((prev) => {
+			const next = { ...prev };
+			delete next[studentId];
+			return next;
+		});
+		setStatusBanner(`Removed ${studentName} from roster.`);
+	}
+
+	function handleClearRoster() {
+		setRoster([]);
+		setDraftSession({});
+		try {
+			localStorage.removeItem(STORAGE_KEY);
+		} catch {
+			// Ignore storage errors
+		}
+		setStatusBanner('Cleared all students from the roster.');
 	}
 
 	function handleAddSingleStudent(e: React.FormEvent) {
@@ -486,11 +445,11 @@ export default function TeacherPortal() {
 					</div>
 					<p className="text-xs text-neutral-400">
 						Signed in as <strong className="text-neutral-200">{teacherName}</strong>
-						{teacherEmail ? ` (${teacherEmail})` : ''}
+						{teacherEmail ? ` (${teacherEmail})` : ''} • {roster.length} student(s) in roster
 					</p>
 				</div>
 
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-2 flex-wrap">
 					<button
 						type="button"
 						onClick={() => setShowAddPanel((v) => !v)}
@@ -498,6 +457,15 @@ export default function TeacherPortal() {
 					>
 						{showAddPanel ? 'Close Roster Form' : '+ Add Students'}
 					</button>
+					{roster.length > 0 && (
+						<button
+							type="button"
+							onClick={handleClearRoster}
+							className="rounded-lg border border-amber-700/50 bg-amber-950/60 px-2.5 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-900 transition"
+						>
+							Clear Roster
+						</button>
+					)}
 					<button
 						type="button"
 						onClick={handleExportDefaultersCsv}
@@ -534,7 +502,7 @@ export default function TeacherPortal() {
 					<form onSubmit={handleAddSingleStudent} className="grid grid-cols-1 sm:grid-cols-5 gap-2">
 						<input
 							type="text"
-							placeholder="Roll No (e.g. AIDS-07)"
+							placeholder="Roll No (e.g. AIDS-01)"
 							value={newRoll}
 							onChange={(e) => setNewRoll(e.target.value)}
 							className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-white"
@@ -581,7 +549,7 @@ export default function TeacherPortal() {
 							rows={3}
 							value={bulkCsv}
 							onChange={(e) => setBulkCsv(e.target.value)}
-							placeholder={'AIDS-08, Siddharth Rao, AIDS 1, German\nAIDS-09, Priya Menon, AIDS 2, French'}
+							placeholder={'AIDS-01, Student Name, AIDS 1, German\nAIDS-02, Another Student, AIDS 2, French'}
 							className="w-full rounded-lg border border-neutral-700 bg-neutral-900 p-2 text-white font-mono"
 						/>
 						<button
@@ -698,9 +666,22 @@ export default function TeacherPortal() {
 			</div>
 
 			{visibleStudents.length === 0 ? (
-				<p className="text-xs text-neutral-400 py-4 text-center">
-					No students match the current filters.
-				</p>
+				<div className="rounded-xl border border-dashed border-neutral-800 py-8 px-4 text-center space-y-2">
+					<p className="text-xs text-neutral-400">
+						{roster.length === 0
+							? 'No students in the roster yet.'
+							: 'No students match the current filters.'}
+					</p>
+					{roster.length === 0 && (
+						<button
+							type="button"
+							onClick={() => setShowAddPanel(true)}
+							className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 transition"
+						>
+							+ Add Your First Student
+						</button>
+					)}
+				</div>
 			) : (
 				<div className="space-y-2">
 					{visibleStudents.map((stu) => {
@@ -783,6 +764,14 @@ export default function TeacherPortal() {
 										}`}
 									>
 										Absent
+									</button>
+									<button
+										type="button"
+										onClick={() => handleRemoveStudent(stu.id, stu.name)}
+										title={`Remove ${stu.name}`}
+										className="rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-neutral-400 hover:text-rose-300 hover:border-rose-700/50 transition"
+									>
+										✕
 									</button>
 								</div>
 							</div>
