@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useClockItSync } from '@/hooks/useClockItSync';
 import { calculateAttendance } from '@/lib/attendance';
 import { Clock, Cloud, LogOut, Plus, Check, X, Trash2 } from 'lucide-react';
+import TimetableScanner from '@/components/TimetableScanner';
 
 export default function ClockItDashboard() {
   const {
@@ -39,6 +40,42 @@ export default function ClockItDashboard() {
     setAttended('');
     setTotal('');
   };
+
+  async function handleTimetableMark(
+    subjectName: string,
+    status: 'present' | 'absent',
+    hours: number
+  ) {
+    const cleanName = subjectName.trim().replace(/\s+/g, ' ');
+    if (!cleanName) return;
+
+    const count = Math.max(1, Number.isFinite(hours) && hours > 0 ? Math.round(hours) : 1);
+    const isPresent = status === 'present';
+
+    let target = subjects.find(
+      (s) => s.name.trim().replace(/\s+/g, ' ').toLowerCase() === cleanName.toLowerCase()
+    );
+
+    if (!target) {
+      const created = await addSubject({
+        name: cleanName,
+        attended: 0,
+        total: 0,
+        target_percentage: targetPct,
+      });
+      target =
+        created ??
+        subjects.find(
+          (s) => s.name.trim().replace(/\s+/g, ' ').toLowerCase() === cleanName.toLowerCase()
+        );
+    }
+
+    if (!target?.id) return;
+
+    for (let i = 0; i < count; i += 1) {
+      await logLecture(target.id, isPresent);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 pb-20">
@@ -208,6 +245,8 @@ export default function ClockItDashboard() {
             })}
           </div>
         )}
+
+        <TimetableScanner onMarkAttendance={handleTimetableMark} />
 
         <footer className="pt-4 text-center text-xs text-slate-500">
           Clock It - Independent student-built attendance tracker. Always verify against official university records.
