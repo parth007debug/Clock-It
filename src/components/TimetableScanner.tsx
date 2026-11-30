@@ -170,7 +170,7 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 	const [masterTimetable, setMasterTimetable] = useState<ParsedTimetable>(CLASS_4_TIMETABLE);
 	const [selectedDay, setSelectedDay] = useState<string>('Mon');
 	const [daySchedule, setDaySchedule] = useState<TimetableSlot[]>([]);
-	const [dayGeneratedAt, setDayGeneratedAt] = useState<string | null>('Ready');
+	const [dayGeneratedAt, setDayGeneratedAt] = useState<string | null>('Not generated yet');
 	const [selectedBatch, setSelectedBatch] = useState<string>('ALL');
 	const [selectedElective, setSelectedElective] = useState<string>('ALL');
 	const [includeNonCore, setIncludeNonCore] = useState<boolean>(false);
@@ -263,8 +263,8 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 		setSelectedElective(loadedElective);
 		setIncludeNonCore(loadedNonCore);
 		setSelectedDay(initialDay);
-		setDaySchedule(buildDaySlots(activeSource, initialDay, loadedBatch, loadedElective, loadedNonCore));
-		setDayGeneratedAt('Ready');
+		setDaySchedule([]);
+		setDayGeneratedAt('Not generated yet');
 	}, []);
 
 	useEffect(() => {
@@ -283,8 +283,8 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 		setSelectedBatch('ALL');
 		setSelectedElective('ALL');
 		setLoggedToday({});
-		setDaySchedule(buildDaySlots(CLASS_4_TIMETABLE, selectedDay, 'ALL', 'ALL', includeNonCore));
-		setDayGeneratedAt('Loaded');
+		setDaySchedule([]);
+		setDayGeneratedAt('Not generated yet');
 
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(CLASS_4_TIMETABLE));
@@ -337,7 +337,7 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 						</span>
 					</div>
 					<p className="text-xs text-neutral-400">
-						Select a day below to generate that day&apos;s full schedule and log attendance in 1 tap.
+						Pick a day and click Generate to build that day&apos;s schedule and log attendance in 1 tap.
 					</p>
 				</div>
 
@@ -353,7 +353,7 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 			<div className="space-y-3 border-t border-neutral-800 pt-3">
 				<div className="space-y-1.5">
 					<div className="flex items-center justify-between text-[11px] text-neutral-400">
-						<span>Tap a day to generate its schedule:</span>
+						<span>Choose a day and tap Generate:</span>
 						{dayGeneratedAt && <span>Status: {dayGeneratedAt}</span>}
 					</div>
 					<div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -363,7 +363,11 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 								<button
 									key={day}
 									type="button"
-									onClick={() => generateScheduleForDay(day)}
+									onClick={() => {
+										setSelectedDay(day);
+										setDaySchedule([]);
+										setDayGeneratedAt('Not generated yet');
+									}}
 									className={`rounded-lg px-3 py-1.5 text-xs font-medium transition flex items-center gap-1.5 shrink-0 ${
 										isSelected
 											? 'bg-white text-neutral-950'
@@ -395,15 +399,17 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 								type="button"
 								onClick={() => {
 									setSelectedBatch(b);
-									setDaySchedule(
-										buildDaySlots(
-											masterTimetable,
-											selectedDay,
-											b,
-											selectedElective,
-											includeNonCore
-										)
-									);
+									if (dayGeneratedAt && dayGeneratedAt !== 'Not generated yet') {
+										setDaySchedule(
+											buildDaySlots(
+												masterTimetable,
+												selectedDay,
+												b,
+												selectedElective,
+												includeNonCore
+											)
+										);
+									}
 								}}
 								className={`rounded-lg px-2.5 py-1 font-medium transition ${
 									selectedBatch === b
@@ -424,15 +430,17 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 								type="button"
 								onClick={() => {
 									setSelectedElective(el);
-									setDaySchedule(
-										buildDaySlots(
-											masterTimetable,
-											selectedDay,
-											selectedBatch,
-											el,
-											includeNonCore
-										)
-									);
+									if (dayGeneratedAt && dayGeneratedAt !== 'Not generated yet') {
+										setDaySchedule(
+											buildDaySlots(
+												masterTimetable,
+												selectedDay,
+												selectedBatch,
+												el,
+												includeNonCore
+											)
+										);
+									}
 								}}
 								className={`rounded-lg px-2.5 py-1 font-medium transition ${
 									selectedElective === el
@@ -452,15 +460,17 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 							onChange={(e) => {
 								const nextVal = e.target.checked;
 								setIncludeNonCore(nextVal);
-								setDaySchedule(
-									buildDaySlots(
-										masterTimetable,
-										selectedDay,
-										selectedBatch,
-										selectedElective,
-										nextVal
-									)
-								);
+								if (dayGeneratedAt && dayGeneratedAt !== 'Not generated yet') {
+									setDaySchedule(
+										buildDaySlots(
+											masterTimetable,
+											selectedDay,
+											selectedBatch,
+											selectedElective,
+											nextVal
+										)
+									);
+								}
 							}}
 							className="rounded border-neutral-700"
 						/>
@@ -476,16 +486,29 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 					<button
 						type="button"
 						onClick={() => generateScheduleForDay(selectedDay)}
-						className="rounded-lg border border-neutral-700 bg-neutral-800/90 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-neutral-700 transition"
+						className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 transition"
 					>
 						Generate {activeDayName}
 					</button>
 				</div>
 
 				{daySchedule.length === 0 ? (
-					<p className="text-xs text-neutral-400 py-2">
-						No scheduled classes for {activeDayName} under current filters.
-					</p>
+					<div className="rounded-xl border border-dashed border-neutral-700 bg-neutral-950/60 p-4 text-center space-y-2">
+						<p className="text-xs text-neutral-300">
+							{dayGeneratedAt === 'Not generated yet'
+								? `Tap "Generate ${activeDayName}" to build ${activeDayName}'s schedule.`
+								: `No scheduled classes for ${activeDayName} under current filters.`}
+						</p>
+						{dayGeneratedAt === 'Not generated yet' && (
+							<button
+								type="button"
+								onClick={() => generateScheduleForDay(selectedDay)}
+								className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 transition"
+							>
+								Generate {activeDayName}
+							</button>
+						)}
+					</div>
 				) : (
 					<div className="space-y-2">
 						{daySchedule.map((slot, idx) => {
