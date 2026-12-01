@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Sparkles, Check, X } from 'lucide-react';
+import { Check, X, RotateCcw } from 'lucide-react';
 
 export interface TimetableSlot {
 	day: string;
@@ -198,17 +198,18 @@ function buildDaySlots(
 
 export default function TimetableScanner({ onMarkAttendance }: TimetableScannerProps) {
 	const [masterTimetable, setMasterTimetable] = useState<ParsedTimetable>(CLASS_4_TIMETABLE);
-	const [selectedDay, setSelectedDay] = useState<string>('Tue');
+	const [selectedDay, setSelectedDay] = useState<string>('Mon');
+	const [todayCode, setTodayCode] = useState<string>('Mon');
 	const [selectedBatch, setSelectedBatch] = useState<string>('ALL');
 	const [selectedElective, setSelectedElective] = useState<string>('ALL');
 	const [includeNonCore, setIncludeNonCore] = useState<boolean>(false);
 	const [loggedToday, setLoggedToday] = useState<Record<string, 'present' | 'absent'>>({});
-	const [todayCode, setTodayCode] = useState<string>('Mon');
 
 	useEffect(() => {
 		const today = DAY_NAMES[new Date().getDay()];
-		setTodayCode(today || 'Mon');
-		const initialDay = today && today !== 'Sun' ? today : 'Mon';
+		const resolvedToday = today || 'Mon';
+		const initialDay = resolvedToday !== 'Sun' ? resolvedToday : 'Mon';
+		setTodayCode(resolvedToday);
 
 		let loadedBatch = 'ALL';
 		let loadedElective = 'ALL';
@@ -286,20 +287,6 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 		[masterTimetable?.electives]
 	);
 
-	const dayCounts = useMemo(() => {
-		const counts: Record<string, number> = {};
-		for (const d of SHORT_DAYS) {
-			counts[d] = buildDaySlots(
-				masterTimetable,
-				d,
-				selectedBatch,
-				selectedElective,
-				includeNonCore
-			).length;
-		}
-		return counts;
-	}, [masterTimetable, selectedBatch, selectedElective, includeNonCore]);
-
 	const activeSlots = useMemo(
 		() =>
 			buildDaySlots(
@@ -318,91 +305,59 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 	}
 
 	const activeDayName = FULL_DAY_LABELS[selectedDay] || selectedDay;
-	const isViewingToday = selectedDay === todayCode;
 
 	return (
-		<section className="rounded-3xl border border-white/[0.08] bg-[#0e1320]/90 p-4 sm:p-5 text-slate-100 shadow-xl space-y-4">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2.5">
-					<div className="flex h-8 w-8 items-center justify-center rounded-xl border border-indigo-400/25 bg-indigo-500/10 text-indigo-300">
-						<CalendarDays className="h-4 w-4" />
-					</div>
-					<div>
-						<div className="flex items-center gap-2 flex-wrap">
-							<h2 className="text-sm sm:text-base font-bold tracking-tight text-white">
-								{isViewingToday ? "Today's Classes" : `${activeDayName} Schedule`}
-							</h2>
-							<span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-								FY B.Tech AI&amp;DS
-							</span>
-						</div>
-						<p className="text-[11px] text-slate-400">
-							Tap Present or Absent to log directly into your subject tracker.
-						</p>
-					</div>
+		<section className="rounded-xl border border-zinc-800/90 bg-[#0d1017] text-zinc-100">
+			{/* Top bar: Day switcher + reset */}
+			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
+				<div className="flex items-center gap-1 overflow-x-auto">
+					{SHORT_DAYS.map((day) => {
+						const active = selectedDay === day;
+						const isToday = todayCode === day;
+						return (
+							<button
+								key={day}
+								type="button"
+								onClick={() => setSelectedDay(day)}
+								className={`relative rounded-md px-2.5 py-1 text-xs font-medium transition ${
+									active
+										? 'bg-zinc-100 text-zinc-950'
+										: 'text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200'
+								}`}
+							>
+								{day}
+								{isToday && !active && (
+									<span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-sky-400 align-middle" />
+								)}
+							</button>
+						);
+					})}
 				</div>
 
 				<button
 					type="button"
 					onClick={handleResetClass4Timetable}
-					className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-indigo-400/35 hover:bg-white/[0.07] hover:text-white"
+					className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-zinc-400 transition hover:bg-zinc-800/70 hover:text-zinc-200"
+					title="Reset to Class 4 AI&DS timetable"
 				>
-					<Sparkles className="h-3 w-3 text-indigo-400" />
-					<span>Class 4 Default</span>
+					<RotateCcw className="h-3 w-3" />
+					<span>Class 4</span>
 				</button>
 			</div>
 
-			{/* Day Strip */}
-			<div className="flex gap-1.5 overflow-x-auto pb-1 tabular-nums">
-				{SHORT_DAYS.map((day) => {
-					const isSelected = selectedDay === day;
-					const isToday = todayCode === day;
-					return (
-						<button
-							key={day}
-							type="button"
-							onClick={() => setSelectedDay(day)}
-							className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition shrink-0 ${
-								isSelected
-									? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-[0_6px_18px_rgba(99,102,241,0.35)]'
-									: 'border border-white/[0.07] bg-[#090d16]/80 text-slate-400 hover:border-white/15 hover:text-white'
-							}`}
-						>
-							<span>{FULL_DAY_LABELS[day] || day}</span>
-							{isToday && (
-								<span
-									className={`h-1.5 w-1.5 rounded-full ${
-										isSelected ? 'bg-white' : 'bg-emerald-400'
-									}`}
-								/>
-							)}
-							<span
-								className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono ${
-									isSelected
-										? 'bg-white/20 text-white'
-										: 'bg-white/[0.05] text-slate-400'
-								}`}
-							>
-								{dayCounts[day] ?? 0}
-							</span>
-						</button>
-					);
-				})}
-			</div>
-
-			{/* Compact Batch & Elective Pill Strip */}
-			<div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.06] pt-3 text-[11px]">
-				<div className="flex flex-wrap items-center gap-1.5">
-					<span className="text-slate-500 mr-0.5">Batch:</span>
+			{/* Filter bar */}
+			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/60 bg-zinc-900/35 px-4 py-2 text-[11px] text-zinc-400">
+				<div className="flex flex-wrap items-center gap-1">
+					<span className="mr-1 text-zinc-500">Batch</span>
 					{['ALL', ...batchOptions].map((b) => (
 						<button
 							key={b}
 							type="button"
 							onClick={() => setSelectedBatch(b)}
-							className={`rounded-full px-2.5 py-1 font-medium transition ${
+							className={`rounded px-2 py-0.5 font-medium transition ${
 								selectedBatch === b
-									? 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/40'
-									: 'bg-[#090d16]/80 text-slate-400 border border-white/[0.06] hover:text-white'
+									? 'bg-zinc-800 text-zinc-100 ring-1 ring-zinc-600'
+									: 'text-zinc-400 hover:text-zinc-200'
 							}`}
 						>
 							{b === 'ALL' ? 'All' : b}
@@ -410,106 +365,102 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 					))}
 				</div>
 
-				<div className="flex flex-wrap items-center gap-1.5">
-					<span className="text-slate-500 mr-0.5">Elective:</span>
-					{['ALL', ...electiveOptions].map((el) => (
-						<button
-							key={el}
-							type="button"
-							onClick={() => setSelectedElective(el)}
-							className={`rounded-full px-2.5 py-1 font-medium transition ${
-								selectedElective === el
-									? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
-									: 'bg-[#090d16]/80 text-slate-400 border border-white/[0.06] hover:text-white'
-							}`}
-						>
-							{el === 'ALL' ? 'Both' : el}
-						</button>
-					))}
-				</div>
+				<div className="flex flex-wrap items-center gap-3">
+					<div className="flex items-center gap-1">
+						<span className="mr-0.5 text-zinc-500">Lang</span>
+						{['ALL', ...electiveOptions].map((el) => (
+							<button
+								key={el}
+								type="button"
+								onClick={() => setSelectedElective(el)}
+								className={`rounded px-2 py-0.5 font-medium transition ${
+									selectedElective === el
+										? 'bg-zinc-800 text-zinc-100 ring-1 ring-zinc-600'
+										: 'text-zinc-400 hover:text-zinc-200'
+								}`}
+							>
+								{el === 'ALL' ? 'All' : el}
+							</button>
+						))}
+					</div>
 
-				<label className="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-200 cursor-pointer">
-					<input
-						type="checkbox"
-						checked={includeNonCore}
-						onChange={(e) => setIncludeNonCore(e.target.checked)}
-						className="rounded accent-indigo-500"
-					/>
-					<span>Mentoring / Project / Library</span>
-				</label>
+					<label className="inline-flex cursor-pointer items-center gap-1.5 text-zinc-400 hover:text-zinc-200">
+						<input
+							type="checkbox"
+							checked={includeNonCore}
+							onChange={(e) => setIncludeNonCore(e.target.checked)}
+							className="h-3.5 w-3.5 rounded border-zinc-700 bg-zinc-900 accent-sky-400"
+						/>
+						<span>Labs / Extras</span>
+					</label>
+				</div>
 			</div>
 
-			{/* Slot List */}
+			{/* Schedule list */}
 			{activeSlots.length === 0 ? (
-				<div className="rounded-2xl border border-dashed border-white/10 bg-[#090d16]/60 p-5 text-center text-xs text-slate-400">
-					No classes match these filters on {activeDayName}.
+				<div className="px-4 py-8 text-center text-xs text-zinc-500">
+					No classes on {activeDayName} for this filter.
 				</div>
 			) : (
-				<div className="space-y-2 tabular-nums">
+				<div className="divide-y divide-zinc-800/60 tabular-nums">
 					{activeSlots.map((slot, idx) => {
 						const slotKey = `${slot.day}-${slot.time}-${slot.subject}-${idx}`;
 						const status = loggedToday[slotKey];
+						const meta = [
+							slot.hours !== 1 ? `${slot.hours}h` : null,
+							slot.batch && !isSharedToken(slot.batch) ? slot.batch : null,
+							slot.elective && !isSharedToken(slot.elective) ? slot.elective : null,
+						]
+							.filter(Boolean)
+							.join(' · ');
+
 						return (
 							<div
 								key={slotKey}
-								className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 transition ${
-									status === 'present'
-										? 'border-emerald-400/35 bg-emerald-950/20'
-										: status === 'absent'
-										? 'border-rose-400/35 bg-rose-950/20'
-										: 'border-white/[0.06] bg-[#090d16]/85 hover:border-white/15'
-								}`}
+								className="flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-zinc-900/40"
 							>
-								<div className="min-w-0">
-									<div className="flex items-center gap-2 flex-wrap">
-										<span className="text-xs font-mono text-indigo-300">
-											{slot.time}
-										</span>
-										<span className="text-xs sm:text-sm font-semibold text-white truncate">
+								<div className="flex min-w-0 items-baseline gap-3">
+									<span className="w-24 shrink-0 font-mono text-[11px] text-zinc-500">
+										{slot.time}
+									</span>
+									<div className="min-w-0">
+										<span className="text-sm font-medium text-zinc-100 truncate">
 											{slot.subject}
 										</span>
-										{slot.hours > 1 && (
-											<span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-mono text-slate-300">
-												{slot.hours}h
-											</span>
-										)}
-										{slot.batch && !isSharedToken(slot.batch) && (
-											<span className="rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-300">
-												{slot.batch}
-											</span>
-										)}
-										{slot.elective && !isSharedToken(slot.elective) && (
-											<span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-												{slot.elective}
+										{meta && (
+											<span className="ml-2 text-[11px] text-zinc-500">
+												{meta}
 											</span>
 										)}
 									</div>
 								</div>
 
-								<div className="flex items-center gap-1.5 shrink-0">
+								<div className="flex shrink-0 items-center gap-1">
 									<button
 										type="button"
 										onClick={() => handleQuickMark(slotKey, slot, 'present')}
-										className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition active:scale-[0.97] ${
+										title="Mark Present"
+										className={`inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition ${
 											status === 'present'
-												? 'bg-emerald-400 text-slate-950 shadow-[0_4px_14px_rgba(52,211,153,0.3)]'
-												: 'border border-emerald-400/25 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+												? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+												: 'text-zinc-400 hover:bg-zinc-800 hover:text-emerald-300'
 										}`}
 									>
 										<Check className="h-3.5 w-3.5" />
-										<span>Present</span>
+										<span className="hidden sm:inline">P</span>
 									</button>
 									<button
 										type="button"
 										onClick={() => handleQuickMark(slotKey, slot, 'absent')}
-										className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition active:scale-[0.97] ${
+										title="Mark Absent"
+										className={`inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition ${
 											status === 'absent'
-												? 'bg-rose-500 text-white shadow-[0_4px_14px_rgba(244,63,94,0.3)]'
-												: 'border border-rose-400/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+												? 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/40'
+												: 'text-zinc-400 hover:bg-zinc-800 hover:text-rose-300'
 										}`}
 									>
 										<X className="h-3.5 w-3.5" />
-										<span>Absent</span>
+										<span className="hidden sm:inline">A</span>
 									</button>
 								</div>
 							</div>

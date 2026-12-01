@@ -4,18 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useClockItSync } from '@/hooks/useClockItSync';
 import { calculateAttendance } from '@/lib/attendance';
-import {
-	Clock,
-	Cloud,
-	LogOut,
-	Plus,
-	Check,
-	X,
-	Trash2,
-	GraduationCap,
-	ChevronDown,
-	ChevronUp,
-} from 'lucide-react';
+import { Cloud, LogOut, Plus, Trash2 } from 'lucide-react';
 import TimetableScanner from '@/components/TimetableScanner';
 
 export default function ClockItDashboard() {
@@ -114,156 +103,121 @@ export default function ClockItDashboard() {
 	}, [subjects, targetPct]);
 
 	return (
-		<main className="relative min-h-screen bg-[#080b12] text-slate-100 pb-24 selection:bg-indigo-500/30 selection:text-indigo-200">
-			<div
-				aria-hidden="true"
-				className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.14),transparent_70%)]"
-			/>
-
-			<header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#080b12]/80 backdrop-blur-xl">
-				<div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-3.5 sm:px-6">
-					<div className="flex items-center gap-3 min-w-0">
-						<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 font-bold text-white shadow-[0_8px_24px_rgba(99,102,241,0.35)]">
-							<Clock className="h-4 w-4" />
-						</div>
-						<div className="min-w-0">
-							<h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
-								Clock It
-							</h1>
-							<p className="text-[11px] text-slate-400 truncate">
-								Daily Attendance &amp; Safe-Skip
-							</p>
-						</div>
+		<main className="min-h-screen bg-[#080a0f] text-zinc-100 pb-20">
+			<header className="sticky top-0 z-20 border-b border-zinc-800/80 bg-[#080a0f]/90 backdrop-blur-md">
+				<div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
+					<div className="flex items-baseline gap-2.5 min-w-0">
+						<span className="text-base font-semibold tracking-tight text-white">
+							Clock It
+						</span>
+						<span className="hidden sm:inline text-xs text-zinc-500">
+							FY B.Tech AI&amp;DS
+						</span>
 					</div>
 
 					<div className="flex items-center gap-2 shrink-0">
 						<Link
 							href="/teacher"
-							className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-indigo-400/40 hover:bg-indigo-500/10 hover:text-white"
-							title="Open Teacher Portal"
+							className="rounded-md border border-zinc-800 bg-zinc-900/70 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
 						>
-							<GraduationCap className="h-3.5 w-3.5 text-indigo-400" />
-							<span>Teacher</span>
+							Teacher
 						</Link>
 
 						{user ? (
 							<button
 								type="button"
 								onClick={signOut}
-								className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20"
+								className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900/70 px-2.5 py-1 text-xs text-zinc-300 transition hover:border-zinc-700 hover:text-white"
 							>
 								<Cloud className="h-3.5 w-3.5 text-emerald-400" />
-								<span>{syncing ? 'Syncing...' : 'Synced'}</span>
-								<LogOut className="ml-0.5 h-3.5 w-3.5 text-emerald-300/80" />
+								<span>{syncing ? 'Syncing' : 'Synced'}</span>
+								<LogOut className="h-3 w-3 text-zinc-500" />
 							</button>
 						) : (
 							<button
 								type="button"
 								onClick={signInWithGoogle}
-								className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(99,102,241,0.35)] transition hover:brightness-110 active:scale-[0.98]"
+								className="inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-950 transition hover:bg-white"
 							>
 								<Cloud className="h-3.5 w-3.5" />
-								<span>Sync</span>
+								<span>Sign in</span>
 							</button>
 						)}
 					</div>
 				</div>
 			</header>
 
-			<div className="relative z-10 mx-auto max-w-2xl space-y-5 px-4 pt-6 sm:px-6">
-				{/* App Snapshot Strip */}
-				<section className="rounded-3xl border border-white/[0.08] bg-gradient-to-b from-[#121829] to-[#0d121f] p-4 sm:p-5 shadow-xl space-y-4 tabular-nums">
-					<div className="flex items-center justify-between gap-3">
-						<div>
-							<p className="text-[11px] font-medium text-slate-400">Overall Attendance</p>
-							<div className="mt-1 flex items-baseline gap-2.5">
-								<span
-									className={`text-2xl sm:text-3xl font-bold tracking-tight ${
-										overallSummary.pct >= targetPct
-											? 'text-emerald-300'
-											: 'text-rose-300'
-									}`}
-								>
-									{overallSummary.pct}%
-								</span>
-								<span className="text-xs text-slate-400">
-									({overallSummary.attSum}/{overallSummary.totSum} lectures)
-								</span>
-							</div>
+			<div className="mx-auto max-w-2xl space-y-6 px-4 pt-6">
+				{/* Summary Strip */}
+				<section className="grid grid-cols-3 divide-x divide-zinc-800/80 rounded-xl border border-zinc-800/90 bg-[#0d1017] tabular-nums">
+					<div className="p-3.5 sm:p-4">
+						<div className="text-[11px] text-zinc-500">Overall</div>
+						<div
+							className={`mt-1 text-xl sm:text-2xl font-semibold tracking-tight ${
+								overallSummary.pct >= targetPct ? 'text-white' : 'text-rose-400'
+							}`}
+						>
+							{overallSummary.pct}%
 						</div>
-
-						<div className="text-right">
-							<p className="text-[11px] font-medium text-slate-400">Cutoff Target</p>
-							<div className="mt-1 inline-flex items-center rounded-2xl border border-white/[0.07] bg-[#090d16]/90 p-1">
-								{[85, 80, 75].map((pct) => (
-									<button
-										key={pct}
-										type="button"
-										onClick={() => setTargetPct(pct)}
-										className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition ${
-											targetPct === pct
-												? 'bg-indigo-500 text-white'
-												: 'text-slate-400 hover:text-white'
-										}`}
-									>
-										{pct}%
-									</button>
-								))}
-							</div>
+						<div className="mt-0.5 font-mono text-[11px] text-zinc-500">
+							{overallSummary.attSum}/{overallSummary.totSum}
 						</div>
 					</div>
 
-					<div className="grid grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-3.5 text-xs">
-						<div className="rounded-2xl border border-white/[0.06] bg-[#090d16]/75 px-3.5 py-2.5">
-							<span className="text-slate-400">Safe Skips Pool</span>
-							<p className="mt-0.5 text-base font-bold text-indigo-300">
-								{overallSummary.totalSafeSkips}
-							</p>
+					<div className="p-3.5 sm:p-4">
+						<div className="text-[11px] text-zinc-500">Safe skips</div>
+						<div className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-white">
+							{overallSummary.totalSafeSkips}
 						</div>
-						<div className="rounded-2xl border border-white/[0.06] bg-[#090d16]/75 px-3.5 py-2.5">
-							<span className="text-slate-400">Below {targetPct}%</span>
-							<p
-								className={`mt-0.5 text-base font-bold ${
-									overallSummary.atRiskCount > 0
-										? 'text-rose-300'
-										: 'text-emerald-300'
-								}`}
-							>
-								{overallSummary.atRiskCount}{' '}
-								{overallSummary.atRiskCount === 1 ? 'subject' : 'subjects'}
-							</p>
+						<div className="mt-0.5 text-[11px] text-zinc-500">
+							{overallSummary.atRiskCount > 0
+								? `${overallSummary.atRiskCount} below target`
+								: 'All on track'}
+						</div>
+					</div>
+
+					<div className="p-3.5 sm:p-4 flex flex-col justify-between">
+						<div className="text-[11px] text-zinc-500">Target</div>
+						<div className="mt-1 inline-flex w-fit rounded-md border border-zinc-800 bg-zinc-950 p-0.5">
+							{[85, 80, 75].map((pct) => (
+								<button
+									key={pct}
+									type="button"
+									onClick={() => setTargetPct(pct)}
+									className={`rounded px-2 py-0.5 text-xs font-medium transition ${
+										targetPct === pct
+											? 'bg-zinc-800 text-white'
+											: 'text-zinc-500 hover:text-zinc-300'
+									}`}
+								>
+									{pct}%
+								</button>
+							))}
 						</div>
 					</div>
 				</section>
 
-				{/* Primary Daily Workflow: Today's Classes */}
+				{/* Daily Schedule */}
 				<TimetableScanner onMarkAttendance={handleTimetableMark} />
 
-				{/* Subjects Section with Collapsible Add Form */}
-				<section className="space-y-3">
-					<div className="flex items-center justify-between gap-2 px-1">
-						<h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-							Tracked Subjects ({subjects.length})
-						</h2>
+				{/* Subject Ledger */}
+				<section className="space-y-2.5">
+					<div className="flex items-center justify-between">
+						<h2 className="text-xs font-medium text-zinc-400">Subjects</h2>
 						<button
 							type="button"
 							onClick={() => setShowAddForm((v) => !v)}
-							className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/20"
+							className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900/70 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
 						>
 							<Plus className="h-3.5 w-3.5" />
-							<span>Add Subject</span>
-							{showAddForm ? (
-								<ChevronUp className="h-3.5 w-3.5" />
-							) : (
-								<ChevronDown className="h-3.5 w-3.5" />
-							)}
+							<span>{showAddForm ? 'Cancel' : 'New subject'}</span>
 						</button>
 					</div>
 
 					{showAddForm && (
 						<form
 							onSubmit={handleAdd}
-							className="grid grid-cols-1 gap-2.5 rounded-3xl border border-indigo-400/25 bg-[#0e1320]/95 p-4 shadow-xl sm:grid-cols-12 tabular-nums"
+							className="grid grid-cols-1 gap-2 rounded-xl border border-zinc-800 bg-[#0d1017] p-3 sm:grid-cols-12 tabular-nums"
 						>
 							<input
 								type="text"
@@ -271,7 +225,7 @@ export default function ClockItDashboard() {
 								value={name}
 								onChange={(e) => setName(e.target.value)}
 								autoFocus
-								className="rounded-2xl border border-white/10 bg-[#090d16]/90 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 transition focus:border-indigo-400/60 focus:outline-none sm:col-span-6"
+								className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs sm:text-sm text-white placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none sm:col-span-6"
 							/>
 							<div className="grid grid-cols-12 gap-2 sm:col-span-6">
 								<input
@@ -280,7 +234,7 @@ export default function ClockItDashboard() {
 									placeholder="Attended"
 									value={attended}
 									onChange={(e) => setAttended(e.target.value)}
-									className="col-span-5 rounded-2xl border border-white/10 bg-[#090d16]/90 px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 transition focus:border-indigo-400/60 focus:outline-none"
+									className="col-span-5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs sm:text-sm text-white placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
 								/>
 								<input
 									type="number"
@@ -288,127 +242,86 @@ export default function ClockItDashboard() {
 									placeholder="Total"
 									value={total}
 									onChange={(e) => setTotal(e.target.value)}
-									className="col-span-5 rounded-2xl border border-white/10 bg-[#090d16]/90 px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 transition focus:border-indigo-400/60 focus:outline-none"
+									className="col-span-5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs sm:text-sm text-white placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
 								/>
 								<button
 									type="submit"
-									className="col-span-2 flex items-center justify-center rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-500 py-2.5 text-white shadow-[0_6px_20px_rgba(99,102,241,0.35)] transition hover:brightness-110 active:scale-[0.98]"
-									title="Save Subject"
+									className="col-span-2 flex items-center justify-center rounded-lg bg-zinc-100 text-xs font-semibold text-zinc-950 transition hover:bg-white"
+									title="Add"
 								>
-									<Plus className="h-4 w-4" />
+									Add
 								</button>
 							</div>
 						</form>
 					)}
 
 					{loading ? (
-						<div className="rounded-3xl border border-white/[0.08] bg-[#0e1320]/80 p-8 text-center text-xs sm:text-sm text-slate-400">
-							<div className="mx-auto mb-2.5 h-5 w-5 animate-spin rounded-full border-2 border-indigo-400/30 border-t-indigo-400" />
-							Loading Clock It...
+						<div className="rounded-xl border border-zinc-800/80 bg-[#0d1017] py-8 text-center text-xs text-zinc-500">
+							Loading subjects...
 						</div>
 					) : subjects.length === 0 ? (
-						<div className="rounded-3xl border border-dashed border-white/10 bg-[#0e1320]/50 p-6 text-center space-y-2.5">
-							<p className="text-xs sm:text-sm text-slate-300">
-								No subjects tracked yet
-							</p>
-							<p className="text-xs text-slate-500">
-								Log a class above or add a subject manually to see safe skips.
-							</p>
-							<button
-								type="button"
-								onClick={() => setShowAddForm(true)}
-								className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(99,102,241,0.35)] transition hover:brightness-110"
-							>
-								<Plus className="h-3.5 w-3.5" />
-								<span>Add Your First Subject</span>
-							</button>
+						<div className="rounded-xl border border-dashed border-zinc-800/90 bg-[#0d1017]/50 py-7 px-4 text-center text-xs text-zinc-500">
+							No subjects yet. Mark a class above or add one manually.
 						</div>
 					) : (
-						<div className="space-y-3 tabular-nums">
+						<div className="divide-y divide-zinc-800/70 rounded-xl border border-zinc-800/90 bg-[#0d1017] tabular-nums">
 							{subjects.map((sub) => {
 								const stats = calculateAttendance(sub.attended, sub.total, targetPct);
-								const badgeStyles = {
-									emerald:
-										'border-emerald-400/30 bg-emerald-500/15 text-emerald-300',
-									amber: 'border-amber-400/30 bg-amber-500/15 text-amber-300',
-									rose: 'border-rose-400/30 bg-rose-500/15 text-rose-300',
-								}[stats.statusColor];
+								const tone =
+									stats.statusColor === 'emerald'
+										? 'text-emerald-400'
+										: stats.statusColor === 'amber'
+										? 'text-amber-400'
+										: 'text-rose-400';
 
-								const barStyles = {
-									emerald: 'bg-gradient-to-r from-emerald-500 to-teal-300',
-									amber: 'bg-gradient-to-r from-amber-500 to-yellow-300',
-									rose: 'bg-gradient-to-r from-rose-500 to-amber-400',
-								}[stats.statusColor];
-
-								const statusLabel = stats.isSafe
+								const note = stats.isSafe
 									? stats.safeToSkip > 0
-										? `Safe to skip ${stats.safeToSkip}`
-										: 'On the border - do not skip'
-									: `Attend next ${stats.neededToRecover}`;
-
-								const barWidth = Math.max(0, Math.min(100, stats.percentage));
+										? `${stats.safeToSkip} skip${stats.safeToSkip === 1 ? '' : 's'} left`
+										: 'At cutoff'
+									: `Need ${stats.neededToRecover} more`;
 
 								return (
 									<div
 										key={sub.id}
-										className="rounded-3xl border border-white/[0.08] bg-[#0e1320]/90 p-4 sm:p-5 shadow-lg transition hover:border-white/15"
+										className="flex flex-col justify-between gap-2.5 px-4 py-3 sm:flex-row sm:items-center"
 									>
-										<div className="flex items-start justify-between gap-3">
-											<div className="min-w-0">
-												<h3 className="text-sm sm:text-base font-semibold text-white truncate">
+										<div className="min-w-0">
+											<div className="flex items-baseline gap-2">
+												<span className="text-sm font-medium text-white truncate">
 													{sub.name}
-												</h3>
-												<p className="mt-0.5 text-xs text-slate-400">
-													{sub.attended} / {sub.total} lectures attended
-												</p>
-											</div>
-											<div className="flex items-center gap-2 shrink-0">
-												<span className="text-lg sm:text-xl font-bold tracking-tight text-white">
-													{stats.percentage}%
 												</span>
-												<button
-													type="button"
-													onClick={() => deleteSubject(sub.id)}
-													className="rounded-xl border border-transparent p-1.5 text-slate-500 transition hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-300"
-													title="Delete subject"
-												>
-													<Trash2 className="h-4 w-4" />
-												</button>
+												<span className="font-mono text-xs text-zinc-500">
+													{sub.attended}/{sub.total}
+												</span>
+											</div>
+											<div className={`mt-0.5 text-xs ${tone}`}>
+												{stats.percentage}% · {note}
 											</div>
 										</div>
 
-										<div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-											<div
-												className={`h-full rounded-full transition-all duration-300 ${barStyles}`}
-												style={{ width: `${barWidth}%` }}
-											/>
-										</div>
-
-										<div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
-											<span
-												className={`rounded-full border px-3 py-1 text-xs font-semibold ${badgeStyles}`}
+										<div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+											<button
+												type="button"
+												onClick={() => logLecture(sub.id, true)}
+												className="rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
 											>
-												{statusLabel}
-											</span>
-
-											<div className="flex items-center gap-2">
-												<button
-													type="button"
-													onClick={() => logLecture(sub.id, true)}
-													className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 active:scale-[0.97]"
-												>
-													<Check className="h-3.5 w-3.5" />
-													Present
-												</button>
-												<button
-													type="button"
-													onClick={() => logLecture(sub.id, false)}
-													className="inline-flex items-center gap-1 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 active:scale-[0.97]"
-												>
-													<X className="h-3.5 w-3.5" />
-													Absent
-												</button>
-											</div>
+												+ Present
+											</button>
+											<button
+												type="button"
+												onClick={() => logLecture(sub.id, false)}
+												className="rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-rose-500/40 hover:text-rose-300"
+											>
+												+ Absent
+											</button>
+											<button
+												type="button"
+												onClick={() => deleteSubject(sub.id)}
+												className="rounded-md p-1.5 text-zinc-600 transition hover:bg-zinc-900 hover:text-rose-400"
+												title="Remove subject"
+											>
+												<Trash2 className="h-3.5 w-3.5" />
+											</button>
 										</div>
 									</div>
 								);
@@ -417,9 +330,8 @@ export default function ClockItDashboard() {
 					)}
 				</section>
 
-				<footer className="pt-4 text-center text-xs text-slate-500">
-					Clock It - Independent student-built attendance tracker. Always verify against
-					official university records.
+				<footer className="pt-2 text-center text-[11px] text-zinc-600">
+					Independent tracker — verify final numbers with official records.
 				</footer>
 			</div>
 		</main>
