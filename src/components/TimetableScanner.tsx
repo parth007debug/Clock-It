@@ -203,9 +203,11 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 	const [selectedElective, setSelectedElective] = useState<string>('ALL');
 	const [includeNonCore, setIncludeNonCore] = useState<boolean>(false);
 	const [loggedToday, setLoggedToday] = useState<Record<string, 'present' | 'absent'>>({});
+	const [todayCode, setTodayCode] = useState<string>('Mon');
 
 	useEffect(() => {
 		const today = DAY_NAMES[new Date().getDay()];
+		setTodayCode(today || 'Mon');
 		const initialDay = today && today !== 'Sun' ? today : 'Mon';
 
 		let loadedBatch = 'ALL';
@@ -316,7 +318,6 @@ export default function TimetableScanner({ onMarkAttendance }: TimetableScannerP
 	}
 
 	const activeDayName = FULL_DAY_LABELS[selectedDay] || selectedDay;
-	const todayCode = DAY_NAMES[new Date().getDay()];
 	const isViewingToday = selectedDay === todayCode;
 
 	return (
