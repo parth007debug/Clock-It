@@ -1,6 +1,7 @@
- 'use client';
+'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 
 export interface SubjectStats {
 	attended: number;
@@ -41,6 +42,22 @@ function createDefaultSubjects(attended = 0, total = 0): Record<string, SubjectS
 	return map;
 }
 
+function normalizeBatch(raw: unknown): 'AIDS 1' | 'AIDS 2' | 'AIDS 3' {
+	const val = String(raw || '')
+		.trim()
+		.toUpperCase()
+		.replace(/\s+/g, ' ');
+	if (val === 'AIDS 2' || val === 'BATCH 2' || val === 'B2' || val === '2') return 'AIDS 2';
+	if (val === 'AIDS 3' || val === 'BATCH 3' || val === 'B3' || val === '3') return 'AIDS 3';
+	return 'AIDS 1';
+}
+
+function normalizeElective(raw: unknown): 'French' | 'German' {
+	const val = String(raw || '').trim().toLowerCase();
+	if (val.startsWith('fr')) return 'French';
+	return 'German';
+}
+
 function calcPercentage(attended: number, total: number): number {
 	if (total <= 0) return 100;
 	return Number(((attended / total) * 100).toFixed(1));
@@ -70,7 +87,10 @@ export default function TeacherPortal() {
 	const [onlyDefaulters, setOnlyDefaulters] = useState<boolean>(false);
 	const [searchQuery, setSearchQuery] = useState<string>('');
 	const [draftSession, setDraftSession] = useState<Record<string, 'present' | 'absent'>>({});
-	const [statusBanner, setStatusBanner] = useState<string | null>(null);
+	const [statusBanner, setStatusBanner] = useState<{
+		type: 'info' | 'success' | 'error';
+		text: string;
+	} | null>(null);
 
 	const [showAddPanel, setShowAddPanel] = useState(false);
 	const [newRoll, setNewRoll] = useState('');
@@ -78,6 +98,9 @@ export default function TeacherPortal() {
 	const [newBatch, setNewBatch] = useState<'AIDS 1' | 'AIDS 2' | 'AIDS 3'>('AIDS 1');
 	const [newElective, setNewElective] = useState<'French' | 'German'>('German');
 	const [bulkCsv, setBulkCsv] = useState('');
+	const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+
+	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
 	useEffect(() => {
 		async function checkSession() {
@@ -86,7 +109,7 @@ export default function TeacherPortal() {
 				const data = await res.json();
 				if (data?.authenticated) {
 					setAuthenticated(true);
-					setTeacherName(data.teacherName || 'Faculty');
+					setTeacherName(data.teacherName || '');
 					setTeacherEmail(data.teacherEmail || '');
 				}
 			} catch {
@@ -138,6 +161,8 @@ export default function TeacherPortal() {
 				setAuthError(data?.error || 'Sign-in failed.');
 			} else {
 				setAuthenticated(true);
+				setTeacherName(data.teacherName || teacherName);
+				setTeacherEmail(data.teacherEmail || teacherEmail);
 				setAccessCode('');
 			}
 		} catch {
@@ -203,10 +228,127 @@ export default function TeacherPortal() {
 		});
 	}, [enrichedStudents, batchFilter, onlyDefaulters, searchQuery]);
 
-	const defaulterCount = useMemo(
-		() => enrichedStudents.filter((s) => s.isDefaulter).length,
-		[enrichedStudents]
-	);
+	const summaryStats = useMemo(() => {
+		const totalStudents = enrichedStudents.length;
+		const defaulters = enrichedStudents.filter((s) => s.isDefaulter).length;
+		const avgSubjectPct =
+			totalStudents > 0
+				? Number(
+						(
+							enrichedStudents.reduce((acc, s) => acc + s.subjectPct, 0) /
+							totalStudents
+						).toFixed(1)
+					)
+				: 100;
+		const markedInDraft = Object.keys(draftSession).length;
+		return { totalStudents, defaulters, avgSubjectPct, markedInDraft };
+	}, [enrichedStudents, draftSession]);
+
+	function appendStudentsToRoster(incoming: Omit<StudentRecord, 'id' | 'subjects'>[]) {
+		if (incoming.length === 0) return 0;
+		const existingRolls = new Set(roster.map((s) => s.rollNo.toUpperCase()));
+		const created: StudentRecord[] = [];
+
+		for (const item of incoming) {
+			const cleanRoll = item.rollNo.trim().toUpperCase();
+			const cleanName = item.name.trim();
+			if (!cleanRoll || !cleanName) continue;
+			if (existingRolls.has(cleanRoll)) continue;
+			existingRolls.add(cleanRoll);
+
+			created.push({
+				id: `stu-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+				rollNo: cleanRoll,
+				name: cleanName,
+				batch: item.batch,
+				elective: item.elective,
+				subjects: createDefaultSubjects(0, 0),
+			});
+		}
+
+		if (created.length > 0) {
+			setRoster((prev) => [...prev, ...created]);
+		}
+		return created.length;
+	}
+
+	async function handleExcelUpload(e: React.ChangeEvent<HTMLInputElement>) {
+		const file = e.target.files?.[0];
+		if (!file) return;
+
+		setUploadedFileName(file.name);
+		try {
+			const buffer = await file.arrayBuffer();
+			const workbook = XLSX.read(buffer, { type: 'array' });
+			const firstSheetName = workbook.SheetNames[0];
+			const sheet = workbook.Sheets[firstSheetName];
+			const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+				defval: '',
+			});
+
+			if (!rows.length) {
+				setStatusBanner({
+					type: 'error',
+					text: `No student rows found in "${file.name}".`,
+				});
+				return;
+			}
+
+			const parsedStudents = rows.map((row, idx) => {
+				const keys = Object.keys(row);
+				const findVal = (candidates: string[], fallbackIndex: number) => {
+					const matchedKey = keys.find((k) =>
+						candidates.some((c) => k.toLowerCase().replace(/[^a-z0-9]/g, '').includes(c))
+					);
+					if (matchedKey) return row[matchedKey];
+					return keys[fallbackIndex] ? row[keys[fallbackIndex]] : '';
+				};
+
+				const rawRoll = findVal(['roll', 'rollno', 'id', 'enrollment', 'sr'], 0);
+				const rawName = findVal(['name', 'student', 'studentname', 'fullname'], 1);
+				const rawBatch = findVal(['batch', 'div', 'division', 'group'], 2);
+				const rawElective = findVal(['elective', 'lang', 'language', 'subject'], 3);
+
+				const rollString = String(rawRoll || '').trim() || `AIDS-${String(idx + 1).padStart(2, '0')}`;
+				return {
+					rollNo: rollString,
+					name: String(rawName || '').trim(),
+					batch: normalizeBatch(rawBatch),
+					elective: normalizeElective(rawElective),
+				};
+			});
+
+			const addedCount = appendStudentsToRoster(parsedStudents);
+			setStatusBanner({
+				type: addedCount > 0 ? 'success' : 'info',
+				text:
+					addedCount > 0
+						? `Imported ${addedCount} new student(s) from "${file.name}".`
+						: `No new unique roll numbers were added from "${file.name}".`,
+			});
+		} catch {
+			setStatusBanner({
+				type: 'error',
+				text: `Could not read "${file.name}". Please upload a valid .xlsx, .xls, or .csv sheet.`,
+			});
+		} finally {
+			if (fileInputRef.current) {
+				fileInputRef.current.value = '';
+			}
+		}
+	}
+
+	function handleDownloadTemplate() {
+		const sampleRows = [
+			{ RollNo: 'AIDS-01', Name: 'Dheer Bajani', Batch: 'AIDS 1', Elective: 'German' },
+			{ RollNo: 'AIDS-02', Name: 'Dhwiti Baria', Batch: 'AIDS 1', Elective: 'German' },
+			{ RollNo: 'AIDS-03', Name: 'Affan Batliwala', Batch: 'AIDS 2', Elective: 'French' },
+		];
+		const worksheet = XLSX.utils.json_to_sheet(sampleRows);
+		const workbook = XLSX.utils.book_new();
+		XLSX.utils.book_append_sheet(workbook, worksheet, 'Roster');
+		XLSX.writeFile(workbook, 'ClockIt_Student_Roster_Template.xlsx');
+	}
 
 	function handleMarkAllVisiblePresent() {
 		setDraftSession((prev) => {
@@ -221,7 +363,10 @@ export default function TeacherPortal() {
 	function handleCommitSession() {
 		const entries = Object.entries(draftSession);
 		if (entries.length === 0) {
-			setStatusBanner('Mark at least one student Present or Absent before saving.');
+			setStatusBanner({
+				type: 'info',
+				text: 'Mark at least one student Present or Absent before saving the session.',
+			});
 			return;
 		}
 
@@ -247,9 +392,10 @@ export default function TeacherPortal() {
 		);
 
 		setDraftSession({});
-		setStatusBanner(
-			`Saved ${selectedSubject} (${sessionHours}h) attendance for ${entries.length} student(s).`
-		);
+		setStatusBanner({
+			type: 'success',
+			text: `Recorded ${selectedSubject} (${sessionHours}h) attendance for ${entries.length} student(s).`,
+		});
 	}
 
 	function handleRemoveStudent(studentId: string, studentName: string) {
@@ -259,7 +405,10 @@ export default function TeacherPortal() {
 			delete next[studentId];
 			return next;
 		});
-		setStatusBanner(`Removed ${studentName} from roster.`);
+		setStatusBanner({
+			type: 'info',
+			text: `Removed ${studentName} from the roster.`,
+		});
 	}
 
 	function handleClearRoster() {
@@ -270,24 +419,36 @@ export default function TeacherPortal() {
 		} catch {
 			// Ignore storage errors
 		}
-		setStatusBanner('Cleared all students from the roster.');
+		setStatusBanner({
+			type: 'info',
+			text: 'Cleared all students from the roster.',
+		});
 	}
 
 	function handleAddSingleStudent(e: React.FormEvent) {
 		e.preventDefault();
 		if (!newRoll.trim() || !newName.trim()) return;
-		const created: StudentRecord = {
-			id: `stu-${Date.now()}`,
-			rollNo: newRoll.trim().toUpperCase(),
-			name: newName.trim(),
-			batch: newBatch,
-			elective: newElective,
-			subjects: createDefaultSubjects(0, 0),
-		};
-		setRoster((prev) => [...prev, created]);
-		setNewRoll('');
-		setNewName('');
-		setStatusBanner(`Added ${created.name} (${created.rollNo}) to ${created.batch}.`);
+		const addedCount = appendStudentsToRoster([
+			{
+				rollNo: newRoll,
+				name: newName,
+				batch: newBatch,
+				elective: newElective,
+			},
+		]);
+		if (addedCount > 0) {
+			setNewRoll('');
+			setNewName('');
+			setStatusBanner({
+				type: 'success',
+				text: `Added ${newName.trim()} (${newRoll.trim().toUpperCase()}) to ${newBatch}.`,
+			});
+		} else {
+			setStatusBanner({
+				type: 'error',
+				text: `Roll number ${newRoll.trim().toUpperCase()} already exists in the roster.`,
+			});
+		}
 	}
 
 	function handleBulkImport() {
@@ -297,29 +458,23 @@ export default function TeacherPortal() {
 			.filter(Boolean);
 		if (lines.length === 0) return;
 
-		const added: StudentRecord[] = [];
-		for (const line of lines) {
+		const parsed = lines.map((line) => {
 			const [rawRoll, rawName, rawBatch, rawElective] = line.split(',').map((s) => s.trim());
-			if (!rawRoll || !rawName) continue;
-			const batch: 'AIDS 1' | 'AIDS 2' | 'AIDS 3' =
-				rawBatch === 'AIDS 2' || rawBatch === 'AIDS 3' ? rawBatch : 'AIDS 1';
-			const elective: 'French' | 'German' =
-				rawElective?.toLowerCase() === 'french' ? 'French' : 'German';
+			return {
+				rollNo: rawRoll || '',
+				name: rawName || '',
+				batch: normalizeBatch(rawBatch),
+				elective: normalizeElective(rawElective),
+			};
+		});
 
-			added.push({
-				id: `stu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-				rollNo: rawRoll.toUpperCase(),
-				name: rawName,
-				batch,
-				elective,
-				subjects: createDefaultSubjects(0, 0),
-			});
-		}
-
-		if (added.length > 0) {
-			setRoster((prev) => [...prev, ...added]);
+		const addedCount = appendStudentsToRoster(parsed);
+		if (addedCount > 0) {
 			setBulkCsv('');
-			setStatusBanner(`Imported ${added.length} student(s).`);
+			setStatusBanner({
+				type: 'success',
+				text: `Imported ${addedCount} new student(s) from pasted text.`,
+			});
 		}
 	}
 
@@ -356,140 +511,185 @@ export default function TeacherPortal() {
 
 	if (checkingAuth) {
 		return (
-			<div className="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-6 text-center text-xs text-neutral-400">
-				Verifying faculty session...
+			<div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center text-sm text-slate-400">
+				Verifying faculty credentials...
 			</div>
 		);
 	}
 
 	if (!authenticated) {
 		return (
-			<section className="mx-auto max-w-md rounded-2xl border border-neutral-800 bg-neutral-900/90 p-6 text-neutral-100 shadow-xl space-y-4">
-				<div>
-					<span className="rounded-full bg-indigo-950 border border-indigo-700/50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
-						Faculty Restricted Access
+			<div className="mx-auto max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-7 text-slate-100 shadow-2xl space-y-5">
+				<div className="space-y-1.5 border-b border-slate-800 pb-4">
+					<span className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+						B.Tech AI &amp; Data Science • Faculty Auth
 					</span>
-					<h1 className="mt-2 text-lg font-bold tracking-tight">Teacher Portal Sign In</h1>
-					<p className="text-xs text-neutral-400">
-						Sign in with your faculty details and access code to manage student attendance and view defaulters.
+					<h1 className="text-xl font-bold tracking-tight text-white">
+						Faculty Sign In
+					</h1>
+					<p className="text-xs leading-relaxed text-slate-400">
+						Enter a registered faculty name and department access code to record attendance, upload class sheets, and export defaulter reports.
 					</p>
 				</div>
 
 				{authError && (
-					<div className="rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+					<div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200">
 						{authError}
 					</div>
 				)}
 
-				<form onSubmit={handleSignIn} className="space-y-3 text-xs">
+				<form onSubmit={handleSignIn} className="space-y-3.5 text-xs">
 					<div>
-						<label className="block text-neutral-300 mb-1">Faculty Name</label>
+						<label className="block font-medium text-slate-300 mb-1">
+							Registered Faculty Name
+						</label>
 						<input
 							type="text"
 							required
 							value={teacherName}
 							onChange={(e) => setTeacherName(e.target.value)}
-							placeholder="Prof. R. Kulkarni"
-							className="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-white placeholder:text-neutral-500"
+							placeholder="e.g. Prof. Rashmi Pathak"
+							className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
 						/>
 					</div>
 
 					<div>
-						<label className="block text-neutral-300 mb-1">Faculty Email (optional)</label>
+						<label className="block font-medium text-slate-300 mb-1">
+							Institutional Email (Optional)
+						</label>
 						<input
 							type="email"
 							value={teacherEmail}
 							onChange={(e) => setTeacherEmail(e.target.value)}
 							placeholder="faculty@atharvauniversity.edu.in"
-							className="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-white placeholder:text-neutral-500"
+							className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
 						/>
 					</div>
 
 					<div>
-						<label className="block text-neutral-300 mb-1">Faculty Access Code</label>
+						<label className="block font-medium text-slate-300 mb-1">
+							Faculty Access Password
+						</label>
 						<input
 							type="password"
 							required
 							value={accessCode}
 							onChange={(e) => setAccessCode(e.target.value)}
-							placeholder="Enter faculty passcode"
-							className="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-white placeholder:text-neutral-500"
+							placeholder="Enter department passcode"
+							className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
 						/>
 					</div>
 
 					<button
 						type="submit"
 						disabled={signingIn}
-						className="w-full rounded-xl bg-indigo-600 py-2.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 transition"
+						className="w-full rounded-xl bg-indigo-600 py-2.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 transition shadow-lg shadow-indigo-950/60"
 					>
-						{signingIn ? 'Signing in...' : 'Sign In to Teacher Portal'}
+						{signingIn ? 'Authenticating...' : 'Continue to Faculty Workspace'}
 					</button>
 				</form>
-			</section>
+			</div>
 		);
 	}
 
-	const draftedCount = Object.keys(draftSession).length;
-
 	return (
-		<section className="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-4 text-neutral-100 shadow-lg space-y-4">
-			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-3">
-				<div>
-					<div className="flex items-center gap-2 flex-wrap">
-						<h1 className="text-base font-semibold tracking-tight">
-							Clock It — Teacher Portal
+		<div className="space-y-5 text-slate-100">
+			<div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 shadow-xl">
+				<div className="flex flex-wrap items-start justify-between gap-4">
+					<div className="space-y-1">
+						<div className="flex items-center gap-2 flex-wrap">
+							<span className="rounded-md bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[11px] font-semibold text-indigo-300">
+								FACULTY WORKSPACE
+							</span>
+							<span className="text-xs text-slate-400">
+								{teacherName}
+								{teacherEmail ? ` • ${teacherEmail}` : ''}
+							</span>
+						</div>
+						<h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+							Attendance &amp; Defaulter Management
 						</h1>
-						<span className="rounded-full bg-rose-950 border border-rose-700/50 px-2.5 py-0.5 text-[11px] font-medium text-rose-300">
-							{defaulterCount} {defaulterCount === 1 ? 'Defaulter' : 'Defaulters'} (&lt;{threshold}%)
-						</span>
 					</div>
-					<p className="text-xs text-neutral-400">
-						Signed in as <strong className="text-neutral-200">{teacherName}</strong>
-						{teacherEmail ? ` (${teacherEmail})` : ''} • {roster.length} student(s) in roster
-					</p>
-				</div>
 
-				<div className="flex items-center gap-2 flex-wrap">
-					<button
-						type="button"
-						onClick={() => setShowAddPanel((v) => !v)}
-						className="rounded-lg border border-neutral-700 bg-neutral-800 px-2.5 py-1.5 text-xs font-medium text-neutral-200 hover:bg-neutral-700 transition"
-					>
-						{showAddPanel ? 'Close Roster Form' : '+ Add Students'}
-					</button>
-					{roster.length > 0 && (
+					<div className="flex items-center gap-2 flex-wrap">
 						<button
 							type="button"
-							onClick={handleClearRoster}
-							className="rounded-lg border border-amber-700/50 bg-amber-950/60 px-2.5 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-900 transition"
+							onClick={() => setShowAddPanel((v) => !v)}
+							className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition"
 						>
-							Clear Roster
+							{showAddPanel ? 'Hide Roster Manager' : 'Manage Roster / Excel'}
 						</button>
-					)}
-					<button
-						type="button"
-						onClick={handleExportDefaultersCsv}
-						className="rounded-lg border border-emerald-700/50 bg-emerald-950/60 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-900 transition"
-					>
-						Export Defaulters CSV
-					</button>
-					<button
-						type="button"
-						onClick={handleSignOut}
-						className="rounded-lg border border-rose-700/50 bg-rose-950/60 px-2.5 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-900 transition"
-					>
-						Sign Out
-					</button>
+						<button
+							type="button"
+							onClick={handleExportDefaultersCsv}
+							className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition"
+						>
+							Export Defaulters CSV
+						</button>
+						{roster.length > 0 && (
+							<button
+								type="button"
+								onClick={handleClearRoster}
+								className="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition"
+							>
+								Clear Roster
+							</button>
+						)}
+						<button
+							type="button"
+							onClick={handleSignOut}
+							className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20 transition"
+						>
+							Sign Out
+						</button>
+					</div>
+				</div>
+
+				<div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/80">
+					<div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+						<p className="text-[11px] font-medium text-slate-400">Enrolled Students</p>
+						<p className="mt-1 text-lg font-bold text-white">{summaryStats.totalStudents}</p>
+					</div>
+					<div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+						<p className="text-[11px] font-medium text-slate-400">
+							Avg ({selectedSubject})
+						</p>
+						<p className="mt-1 text-lg font-bold text-emerald-300">
+							{summaryStats.avgSubjectPct}%
+						</p>
+					</div>
+					<div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+						<p className="text-[11px] font-medium text-slate-400">
+							Defaulters (&lt;{threshold}%)
+						</p>
+						<p className="mt-1 text-lg font-bold text-rose-300">
+							{summaryStats.defaulters}
+						</p>
+					</div>
+					<div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+						<p className="text-[11px] font-medium text-slate-400">Unsaved Marks</p>
+						<p className="mt-1 text-lg font-bold text-indigo-300">
+							{summaryStats.markedInDraft}
+						</p>
+					</div>
 				</div>
 			</div>
 
 			{statusBanner && (
-				<div className="flex items-center justify-between rounded-xl border border-indigo-500/30 bg-indigo-950/40 px-3 py-2 text-xs text-indigo-200">
-					<span>{statusBanner}</span>
+				<div
+					className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
+						statusBanner.type === 'success'
+							? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
+							: statusBanner.type === 'error'
+							? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
+							: 'border-indigo-500/40 bg-indigo-950/40 text-indigo-200'
+					}`}
+				>
+					<span>{statusBanner.text}</span>
 					<button
 						type="button"
 						onClick={() => setStatusBanner(null)}
-						className="text-indigo-300 hover:text-white ml-2"
+						className="ml-3 opacity-75 hover:opacity-100"
 					>
 						✕
 					</button>
@@ -497,27 +697,78 @@ export default function TeacherPortal() {
 			)}
 
 			{showAddPanel && (
-				<div className="rounded-xl border border-neutral-800 bg-neutral-950/80 p-3 space-y-3 text-xs">
-					<h2 className="font-semibold text-white">Add Student or Bulk Import CSV</h2>
-					<form onSubmit={handleAddSingleStudent} className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+				<div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 space-y-4 text-xs shadow-lg">
+					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+						<div>
+							<h2 className="text-sm font-bold text-white">
+								Class Roster &amp; Excel Sheet Import
+							</h2>
+							<p className="text-slate-400">
+								Upload an Excel spreadsheet (.xlsx / .xls / .csv) with columns Roll No, Name, Batch, and Elective.
+							</p>
+						</div>
+						<button
+							type="button"
+							onClick={handleDownloadTemplate}
+							className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700 transition"
+						>
+							Download Sample .xlsx Template
+						</button>
+					</div>
+
+					<div className="rounded-xl border border-dashed border-indigo-500/40 bg-slate-950/80 p-4 flex flex-wrap items-center justify-between gap-3">
+						<div className="space-y-0.5">
+							<p className="font-semibold text-white">
+								Upload Excel Sheet (.xlsx, .xls, .csv)
+							</p>
+							<p className="text-slate-400">
+								{uploadedFileName
+									? `Last selected file: ${uploadedFileName}`
+									: 'Select your class sheet to import all student rows at once.'}
+							</p>
+						</div>
+						<div>
+							<input
+								ref={fileInputRef}
+								type="file"
+								accept=".xlsx,.xls,.csv"
+								onChange={handleExcelUpload}
+								className="hidden"
+								id="excel-roster-upload"
+							/>
+							<label
+								htmlFor="excel-roster-upload"
+								className="cursor-pointer inline-flex items-center rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500 transition"
+							>
+								Choose Excel File
+							</label>
+						</div>
+					</div>
+
+					<form
+						onSubmit={handleAddSingleStudent}
+						className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-1"
+					>
 						<input
 							type="text"
-							placeholder="Roll No (e.g. AIDS-01)"
+							placeholder="Roll No (e.g. AIDS-06)"
 							value={newRoll}
 							onChange={(e) => setNewRoll(e.target.value)}
-							className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-white"
+							className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
 						/>
 						<input
 							type="text"
 							placeholder="Student Full Name"
 							value={newName}
 							onChange={(e) => setNewName(e.target.value)}
-							className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-white sm:col-span-2"
+							className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white sm:col-span-2"
 						/>
 						<select
 							value={newBatch}
-							onChange={(e) => setNewBatch(e.target.value as 'AIDS 1' | 'AIDS 2' | 'AIDS 3')}
-							className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-white"
+							onChange={(e) =>
+								setNewBatch(e.target.value as 'AIDS 1' | 'AIDS 2' | 'AIDS 3')
+							}
+							className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
 						>
 							<option value="AIDS 1">AIDS 1</option>
 							<option value="AIDS 2">AIDS 2</option>
@@ -526,55 +777,57 @@ export default function TeacherPortal() {
 						<div className="flex gap-1.5">
 							<select
 								value={newElective}
-								onChange={(e) => setNewElective(e.target.value as 'French' | 'German')}
-								className="rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-white flex-1"
+								onChange={(e) =>
+									setNewElective(e.target.value as 'French' | 'German')
+								}
+								className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-white flex-1"
 							>
 								<option value="German">German</option>
 								<option value="French">French</option>
 							</select>
 							<button
 								type="submit"
-								className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500"
+								className="rounded-xl bg-slate-800 border border-slate-700 px-3.5 py-2 font-semibold text-white hover:bg-slate-700"
 							>
 								Add
 							</button>
 						</div>
 					</form>
 
-					<div className="space-y-1.5 pt-2 border-t border-neutral-800">
-						<p className="text-neutral-400">
-							Or paste multiple rows (<code className="text-neutral-300">RollNo, Name, Batch, Elective</code>):
+					<div className="space-y-2 pt-3 border-t border-slate-800">
+						<p className="text-slate-400">
+							Quick Paste Rows (<code className="text-slate-300">RollNo, Name, Batch, Elective</code>):
 						</p>
 						<textarea
-							rows={3}
+							rows={2}
 							value={bulkCsv}
 							onChange={(e) => setBulkCsv(e.target.value)}
-							placeholder={'AIDS-01, Student Name, AIDS 1, German\nAIDS-02, Another Student, AIDS 2, French'}
-							className="w-full rounded-lg border border-neutral-700 bg-neutral-900 p-2 text-white font-mono"
+							placeholder={'AIDS-01, Dheer Bajani, AIDS 1, German\nAIDS-02, Dhwiti Baria, AIDS 1, German'}
+							className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-white font-mono"
 						/>
 						<button
 							type="button"
 							onClick={handleBulkImport}
-							className="rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-1.5 font-medium text-neutral-200 hover:bg-neutral-700"
+							className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700"
 						>
-							Import List
+							Import Pasted Rows
 						</button>
 					</div>
 				</div>
 			)}
 
-			<div className="rounded-xl border border-neutral-800 bg-neutral-950/70 p-3 space-y-3 text-xs">
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="flex flex-wrap items-center gap-2">
+			<div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3 text-xs shadow-lg">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<div className="flex flex-wrap items-center gap-2.5">
 						<label className="flex items-center gap-1.5">
-							<span className="text-neutral-400">Subject:</span>
+							<span className="text-slate-400">Subject:</span>
 							<select
 								value={selectedSubject}
 								onChange={(e) => {
 									setSelectedSubject(e.target.value);
 									setDraftSession({});
 								}}
-								className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-white"
+								className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-white"
 							>
 								{SUBJECT_LIST.map((s) => (
 									<option key={s} value={s}>
@@ -585,26 +838,28 @@ export default function TeacherPortal() {
 						</label>
 
 						<label className="flex items-center gap-1.5">
-							<span className="text-neutral-400">Session Weight:</span>
+							<span className="text-slate-400">Duration:</span>
 							<select
 								value={sessionHours}
 								onChange={(e) => setSessionHours(Number(e.target.value))}
-								className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-white"
+								className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-white"
 							>
-								<option value={1}>1 Hour (Lecture)</option>
-								<option value={2}>2 Hours (Practical Lab)</option>
+								<option value={1}>1 Hr (Lecture)</option>
+								<option value={2}>2 Hrs (Lab)</option>
 							</select>
 						</label>
 
 						<label className="flex items-center gap-1.5">
-							<span className="text-neutral-400">Defaulter Cutoff %:</span>
+							<span className="text-slate-400">Cutoff %:</span>
 							<input
 								type="number"
 								min={50}
 								max={100}
 								value={threshold}
-								onChange={(e) => setThreshold(Number(e.target.value) || DEFAULT_THRESHOLD)}
-								className="w-16 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-white"
+								onChange={(e) =>
+									setThreshold(Number(e.target.value) || DEFAULT_THRESHOLD)
+								}
+								className="w-16 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white"
 							/>
 						</label>
 					</div>
@@ -613,27 +868,27 @@ export default function TeacherPortal() {
 						<button
 							type="button"
 							onClick={handleMarkAllVisiblePresent}
-							className="rounded-lg border border-neutral-700 bg-neutral-800 px-2.5 py-1.5 font-medium text-neutral-200 hover:bg-neutral-700 transition"
+							className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700 transition"
 						>
-							Mark All Visible Present
+							Mark Visible Present
 						</button>
 						<button
 							type="button"
 							onClick={handleCommitSession}
-							className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500 transition"
+							className="rounded-xl bg-indigo-600 px-3.5 py-1.5 font-semibold text-white hover:bg-indigo-500 transition"
 						>
-							Save Session {draftedCount > 0 ? `(${draftedCount})` : ''}
+							Save Session {summaryStats.markedInDraft > 0 ? `(${summaryStats.markedInDraft})` : ''}
 						</button>
 					</div>
 				</div>
 
-				<div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-800">
+				<div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-800">
 					<input
 						type="text"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder="Search roll no or student name..."
-						className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-white placeholder:text-neutral-500 flex-1 min-w-[160px]"
+						placeholder="Search by roll number or student name..."
+						className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-white placeholder:text-slate-500 flex-1 min-w-[180px]"
 					/>
 
 					<div className="flex items-center gap-1 flex-wrap">
@@ -645,7 +900,7 @@ export default function TeacherPortal() {
 								className={`rounded-lg px-2.5 py-1 font-medium transition ${
 									batchFilter === b
 										? 'bg-indigo-600 text-white'
-										: 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
+										: 'bg-slate-800 text-slate-300 hover:bg-slate-700'
 								}`}
 							>
 								{b === 'ALL' ? 'All Batches' : b}
@@ -653,12 +908,12 @@ export default function TeacherPortal() {
 						))}
 					</div>
 
-					<label className="flex items-center gap-1.5 text-neutral-300 cursor-pointer ml-auto">
+					<label className="flex items-center gap-1.5 text-slate-300 cursor-pointer ml-auto">
 						<input
 							type="checkbox"
 							checked={onlyDefaulters}
 							onChange={(e) => setOnlyDefaulters(e.target.checked)}
-							className="rounded border-neutral-700"
+							className="rounded border-slate-700"
 						/>
 						Defaulters Only
 					</label>
@@ -666,43 +921,47 @@ export default function TeacherPortal() {
 			</div>
 
 			{visibleStudents.length === 0 ? (
-				<div className="rounded-xl border border-dashed border-neutral-800 py-8 px-4 text-center space-y-2">
-					<p className="text-xs text-neutral-400">
+				<div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 py-10 px-4 text-center space-y-2.5">
+					<p className="text-xs text-slate-400">
 						{roster.length === 0
-							? 'No students in the roster yet.'
-							: 'No students match the current filters.'}
+							? 'No students enrolled yet. Upload an Excel class sheet or add students to begin.'
+							: 'No students match the selected filters.'}
 					</p>
 					{roster.length === 0 && (
 						<button
 							type="button"
 							onClick={() => setShowAddPanel(true)}
-							className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 transition"
+							className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition"
 						>
-							+ Add Your First Student
+							Upload Excel Sheet or Add Students
 						</button>
 					)}
 				</div>
 			) : (
-				<div className="space-y-2">
+				<div className="space-y-2.5">
 					{visibleStudents.map((stu) => {
 						const draft = draftSession[stu.id];
 						return (
 							<div
 								key={stu.id}
-								className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${
+								className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition ${
 									stu.isDefaulter
-										? 'border-rose-500/40 bg-rose-950/20'
-										: 'border-neutral-800 bg-neutral-950/70'
+										? 'border-rose-500/40 bg-rose-950/15'
+										: 'border-slate-800 bg-slate-900/75'
 								}`}
 							>
-								<div className="space-y-0.5 min-w-0">
+								<div className="space-y-1 min-w-0 flex-1">
 									<div className="flex items-center gap-2 flex-wrap">
-										<span className="text-xs font-mono text-neutral-400">{stu.rollNo}</span>
-										<span className="text-sm font-semibold text-white">{stu.name}</span>
-										<span className="rounded bg-indigo-950 px-1.5 py-0.5 text-[10px] text-indigo-300">
+										<span className="text-xs font-mono text-slate-400">
+											{stu.rollNo}
+										</span>
+										<span className="text-sm font-semibold text-white">
+											{stu.name}
+										</span>
+										<span className="rounded-md bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[10px] font-medium text-indigo-300">
 											{stu.batch}
 										</span>
-										<span className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300">
+										<span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
 											{stu.elective}
 										</span>
 										<span
@@ -712,27 +971,39 @@ export default function TeacherPortal() {
 													: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
 											}`}
 										>
-											{stu.isDefaulter ? 'DEFAULTER' : 'SAFE'}
+											{stu.isDefaulter ? 'DEFAULTER' : 'ELIGIBLE'}
 										</span>
 									</div>
 
-									<p className="text-xs text-neutral-400">
+									<p className="text-xs text-slate-400">
 										{selectedSubject}:{' '}
-										<strong className="text-neutral-200">
+										<strong className="text-slate-200">
 											{stu.subjStats.attended}/{stu.subjStats.total}
 										</strong>{' '}
 										(
-										<strong className={stu.subjectPct < threshold ? 'text-rose-300' : 'text-emerald-300'}>
+										<strong
+											className={
+												stu.subjectPct < threshold
+													? 'text-rose-300'
+													: 'text-emerald-300'
+											}
+										>
 											{stu.subjectPct}%
 										</strong>
 										) • Overall:{' '}
-										<strong className={stu.overallPct < threshold ? 'text-rose-300' : 'text-neutral-200'}>
+										<strong
+											className={
+												stu.overallPct < threshold
+													? 'text-rose-300'
+													: 'text-slate-200'
+											}
+										>
 											{stu.overallPct}%
 										</strong>
 										{stu.isDefaulter && stu.needed > 0 && (
 											<span className="text-rose-300/90">
 												{' '}
-												• Needs {stu.needed} lecture(s) in {selectedSubject} to hit {threshold}%
+												• Needs {stu.needed} lecture(s) in {selectedSubject} for {threshold}%
 											</span>
 										)}
 									</p>
@@ -744,10 +1015,10 @@ export default function TeacherPortal() {
 										onClick={() =>
 											setDraftSession((prev) => ({ ...prev, [stu.id]: 'present' }))
 										}
-										className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+										className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
 											draft === 'present'
-												? 'bg-emerald-500 text-neutral-950'
-												: 'bg-emerald-950/70 border border-emerald-700/40 text-emerald-300 hover:bg-emerald-900'
+												? 'bg-emerald-500 text-slate-950'
+												: 'bg-emerald-950/60 border border-emerald-700/40 text-emerald-300 hover:bg-emerald-900'
 										}`}
 									>
 										Present
@@ -757,10 +1028,10 @@ export default function TeacherPortal() {
 										onClick={() =>
 											setDraftSession((prev) => ({ ...prev, [stu.id]: 'absent' }))
 										}
-										className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+										className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
 											draft === 'absent'
 												? 'bg-rose-500 text-white'
-												: 'bg-rose-950/70 border border-rose-700/40 text-rose-300 hover:bg-rose-900'
+												: 'bg-rose-950/60 border border-rose-700/40 text-rose-300 hover:bg-rose-900'
 										}`}
 									>
 										Absent
@@ -769,7 +1040,7 @@ export default function TeacherPortal() {
 										type="button"
 										onClick={() => handleRemoveStudent(stu.id, stu.name)}
 										title={`Remove ${stu.name}`}
-										className="rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-neutral-400 hover:text-rose-300 hover:border-rose-700/50 transition"
+										className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-400 hover:text-rose-300 hover:border-rose-700/50 transition"
 									>
 										✕
 									</button>
@@ -779,7 +1050,6 @@ export default function TeacherPortal() {
 					})}
 				</div>
 			)}
-		</section>
+		</div>
 	);
 }
-
