@@ -2,6 +2,33 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const COOKIE_NAME = 'clock_it_teacher_session';
 
+const DEFAULT_FACULTY = [
+	{ name: 'Prof. Rashmi Pathak', email: '' },
+	{ name: 'Prof. Pooja Giri', email: '' },
+];
+
+function getAuthorizedFaculty() {
+	const envList = process.env.TEACHER_PORTAL_USERS?.trim();
+	if (envList) {
+		return envList
+			.split('|')
+			.map((entry) => {
+				const [name, email = ''] = entry.split(':').map((s) => s.trim());
+				return { name, email };
+			})
+			.filter((f) => Boolean(f.name));
+	}
+	return DEFAULT_FACULTY;
+}
+
+function normalizeName(value: string): string {
+	return value
+		.toLowerCase()
+		.replace(/^(prof\.?|dr\.?|mr\.?|ms\.?|mrs\.?)\s+/i, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
 export async function GET(req: NextRequest) {
 	const session = req.cookies.get(COOKIE_NAME)?.value;
 	if (!session) {
@@ -32,11 +59,26 @@ export async function POST(req: NextRequest) {
 		const accessCode = String(body?.accessCode || '').trim();
 
 		const expectedCode = process.env.TEACHER_PORTAL_PIN || 'AIDSTEACH26';
+		const authorizedFaculty = getAuthorizedFaculty();
 
 		if (!teacherName) {
 			return NextResponse.json(
-				{ error: 'Please enter your faculty name.' },
+				{ error: 'Please enter your registered faculty name.' },
 				{ status: 400 }
+			);
+		}
+
+		const matchedFaculty = authorizedFaculty.find(
+			(f) => normalizeName(f.name) === normalizeName(teacherName)
+		);
+
+		if (!matchedFaculty) {
+			return NextResponse.json(
+				{
+					error:
+						'This faculty name is not authorized for Teacher Portal access. Contact the department admin.',
+				},
+				{ status: 403 }
 			);
 		}
 
@@ -47,19 +89,21 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
+		const resolvedEmail = teacherEmail || matchedFaculty.email || '';
+
 		const payload = Buffer.from(
 			JSON.stringify({
 				authenticated: true,
-				teacherName,
-				teacherEmail,
+				teacherName: matchedFaculty.name,
+				teacherEmail: resolvedEmail,
 				signedInAt: new Date().toISOString(),
 			})
 		).toString('base64');
 
 		const response = NextResponse.json({
 			authenticated: true,
-			teacherName,
-			teacherEmail,
+			teacherName: matchedFaculty.name,
+			teacherEmail: resolvedEmail,
 		});
 
 		response.cookies.set(COOKIE_NAME, payload, {
@@ -84,10 +128,8 @@ export async function DELETE() {
 	response.cookies.set(COOKIE_NAME, '', {
 		httpOnly: true,
 		sameSite: 'lax',
-		secure: process.env.NODE_ENV === 'production',
 		path: '/',
 		maxAge: 0,
 	});
 	return response;
 }
-
