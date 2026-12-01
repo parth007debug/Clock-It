@@ -309,7 +309,8 @@ export default function TeacherPortal() {
 				const rawBatch = findVal(['batch', 'div', 'division', 'group'], 2);
 				const rawElective = findVal(['elective', 'lang', 'language', 'subject'], 3);
 
-				const rollString = String(rawRoll || '').trim() || `AIDS-${String(idx + 1).padStart(2, '0')}`;
+				const rollString =
+					String(rawRoll || '').trim() || `AIDS-${String(idx + 1).padStart(2, '0')}`;
 				return {
 					rollNo: rollString,
 					name: String(rawName || '').trim(),
@@ -511,7 +512,8 @@ export default function TeacherPortal() {
 
 	if (checkingAuth) {
 		return (
-			<div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center text-sm text-slate-400">
+			<div className="rounded-3xl border border-white/[0.08] bg-[#0e1320]/90 p-10 text-center text-sm text-slate-400 shadow-2xl">
+				<div className="mx-auto mb-3 h-5 w-5 animate-spin rounded-full border-2 border-indigo-400/30 border-t-indigo-400" />
 				Verifying faculty credentials...
 			</div>
 		);
@@ -519,28 +521,29 @@ export default function TeacherPortal() {
 
 	if (!authenticated) {
 		return (
-			<div className="mx-auto max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-7 text-slate-100 shadow-2xl space-y-5">
-				<div className="space-y-1.5 border-b border-slate-800 pb-4">
-					<span className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+			<div className="mx-auto max-w-md rounded-3xl border border-white/[0.08] bg-gradient-to-b from-[#121829] to-[#0c101b] p-6 sm:p-8 text-slate-100 shadow-[0_24px_80px_rgba(0,0,0,0.65)] space-y-6">
+				<div className="space-y-2 border-b border-white/[0.07] pb-5">
+					<span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-indigo-300">
+						<span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
 						B.Tech AI &amp; Data Science • Faculty Auth
 					</span>
-					<h1 className="text-xl font-bold tracking-tight text-white">
+					<h1 className="text-2xl font-bold tracking-tight text-white">
 						Faculty Sign In
 					</h1>
 					<p className="text-xs leading-relaxed text-slate-400">
-						Enter a registered faculty name and department access code to record attendance, upload class sheets, and export defaulter reports.
+						Sign in with your registered faculty profile and department passcode to take live attendance, import Excel rosters, and export defaulter lists.
 					</p>
 				</div>
 
 				{authError && (
-					<div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200">
+					<div className="rounded-2xl border border-rose-500/30 bg-rose-950/50 px-4 py-3 text-xs text-rose-200">
 						{authError}
 					</div>
 				)}
 
-				<form onSubmit={handleSignIn} className="space-y-3.5 text-xs">
+				<form onSubmit={handleSignIn} className="space-y-4 text-xs">
 					<div>
-						<label className="block font-medium text-slate-300 mb-1">
+						<label className="block font-medium text-slate-300 mb-1.5">
 							Registered Faculty Name
 						</label>
 						<input
@@ -549,25 +552,25 @@ export default function TeacherPortal() {
 							value={teacherName}
 							onChange={(e) => setTeacherName(e.target.value)}
 							placeholder="e.g. Prof. Rashmi Pathak"
-							className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+							className="w-full rounded-2xl border border-white/10 bg-[#080b12]/90 px-4 py-3 text-white placeholder:text-slate-500 transition focus:border-indigo-400/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
 						/>
 					</div>
 
 					<div>
-						<label className="block font-medium text-slate-300 mb-1">
-							Institutional Email (Optional)
+						<label className="block font-medium text-slate-300 mb-1.5">
+							Institutional Email <span className="text-slate-500">(Optional)</span>
 						</label>
 						<input
 							type="email"
 							value={teacherEmail}
 							onChange={(e) => setTeacherEmail(e.target.value)}
 							placeholder="faculty@atharvauniversity.edu.in"
-							className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+							className="w-full rounded-2xl border border-white/10 bg-[#080b12]/90 px-4 py-3 text-white placeholder:text-slate-500 transition focus:border-indigo-400/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
 						/>
 					</div>
 
 					<div>
-						<label className="block font-medium text-slate-300 mb-1">
+						<label className="block font-medium text-slate-300 mb-1.5">
 							Faculty Access Password
 						</label>
 						<input
@@ -576,14 +579,14 @@ export default function TeacherPortal() {
 							value={accessCode}
 							onChange={(e) => setAccessCode(e.target.value)}
 							placeholder="Enter department passcode"
-							className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+							className="w-full rounded-2xl border border-white/10 bg-[#080b12]/90 px-4 py-3 text-white placeholder:text-slate-500 transition focus:border-indigo-400/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
 						/>
 					</div>
 
 					<button
 						type="submit"
 						disabled={signingIn}
-						className="w-full rounded-xl bg-indigo-600 py-2.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 transition shadow-lg shadow-indigo-950/60"
+						className="mt-1 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-500 py-3 text-xs font-semibold text-white shadow-[0_10px_30px_rgba(99,102,241,0.35)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
 					>
 						{signingIn ? 'Authenticating...' : 'Continue to Faculty Workspace'}
 					</button>
@@ -594,19 +597,23 @@ export default function TeacherPortal() {
 
 	return (
 		<div className="space-y-5 text-slate-100">
-			<div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 shadow-xl">
+			{/* Top Workspace Hero & KPI Strip */}
+			<section className="rounded-3xl border border-white/[0.08] bg-gradient-to-b from-[#121829] to-[#0d121f] p-5 sm:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
 				<div className="flex flex-wrap items-start justify-between gap-4">
-					<div className="space-y-1">
-						<div className="flex items-center gap-2 flex-wrap">
-							<span className="rounded-md bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[11px] font-semibold text-indigo-300">
+					<div className="space-y-1.5">
+						<div className="flex items-center gap-2.5 flex-wrap">
+							<span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+								<span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
 								FACULTY WORKSPACE
 							</span>
-							<span className="text-xs text-slate-400">
+							<span className="text-xs font-medium text-slate-300">
 								{teacherName}
-								{teacherEmail ? ` • ${teacherEmail}` : ''}
 							</span>
+							{teacherEmail && (
+								<span className="text-xs text-slate-500">• {teacherEmail}</span>
+							)}
 						</div>
-						<h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+						<h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
 							Attendance &amp; Defaulter Management
 						</h1>
 					</div>
@@ -615,22 +622,22 @@ export default function TeacherPortal() {
 						<button
 							type="button"
 							onClick={() => setShowAddPanel((v) => !v)}
-							className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition"
+							className="rounded-full bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(99,102,241,0.35)] transition hover:bg-indigo-400 active:scale-[0.98]"
 						>
-							{showAddPanel ? 'Hide Roster Manager' : 'Manage Roster / Excel'}
+							{showAddPanel ? 'Hide Roster Manager' : '+ Manage Roster / Excel'}
 						</button>
 						<button
 							type="button"
 							onClick={handleExportDefaultersCsv}
-							className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition"
+							className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 active:scale-[0.98]"
 						>
-							Export Defaulters CSV
+							Export CSV
 						</button>
 						{roster.length > 0 && (
 							<button
 								type="button"
 								onClick={handleClearRoster}
-								className="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition"
+								className="rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/[0.07]"
 							>
 								Clear Roster
 							</button>
@@ -638,93 +645,97 @@ export default function TeacherPortal() {
 						<button
 							type="button"
 							onClick={handleSignOut}
-							className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20 transition"
+							className="rounded-full border border-rose-400/25 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
 						>
 							Sign Out
 						</button>
 					</div>
 				</div>
 
-				<div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/80">
-					<div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+				{/* 4 App-Style Metric Tiles */}
+				<div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-white/[0.06] tabular-nums">
+					<div className="rounded-2xl border border-white/[0.06] bg-[#090d16]/80 p-3.5">
 						<p className="text-[11px] font-medium text-slate-400">Enrolled Students</p>
-						<p className="mt-1 text-lg font-bold text-white">{summaryStats.totalStudents}</p>
-					</div>
-					<div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-						<p className="text-[11px] font-medium text-slate-400">
-							Avg ({selectedSubject})
+						<p className="mt-1.5 text-2xl font-bold tracking-tight text-white">
+							{summaryStats.totalStudents}
 						</p>
-						<p className="mt-1 text-lg font-bold text-emerald-300">
+					</div>
+					<div className="rounded-2xl border border-white/[0.06] bg-[#090d16]/80 p-3.5">
+						<p className="text-[11px] font-medium text-slate-400 truncate">
+							Avg • {selectedSubject}
+						</p>
+						<p className="mt-1.5 text-2xl font-bold tracking-tight text-emerald-300">
 							{summaryStats.avgSubjectPct}%
 						</p>
 					</div>
-					<div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+					<div className="rounded-2xl border border-white/[0.06] bg-[#090d16]/80 p-3.5">
 						<p className="text-[11px] font-medium text-slate-400">
 							Defaulters (&lt;{threshold}%)
 						</p>
-						<p className="mt-1 text-lg font-bold text-rose-300">
+						<p className="mt-1.5 text-2xl font-bold tracking-tight text-rose-300">
 							{summaryStats.defaulters}
 						</p>
 					</div>
-					<div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+					<div className="rounded-2xl border border-white/[0.06] bg-[#090d16]/80 p-3.5">
 						<p className="text-[11px] font-medium text-slate-400">Unsaved Marks</p>
-						<p className="mt-1 text-lg font-bold text-indigo-300">
+						<p className="mt-1.5 text-2xl font-bold tracking-tight text-indigo-300">
 							{summaryStats.markedInDraft}
 						</p>
 					</div>
 				</div>
-			</div>
+			</section>
 
 			{statusBanner && (
 				<div
-					className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
+					className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-xs backdrop-blur ${
 						statusBanner.type === 'success'
-							? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
+							? 'border-emerald-400/30 bg-emerald-950/50 text-emerald-200'
 							: statusBanner.type === 'error'
-							? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
-							: 'border-indigo-500/40 bg-indigo-950/40 text-indigo-200'
+							? 'border-rose-400/30 bg-rose-950/50 text-rose-200'
+							: 'border-indigo-400/30 bg-indigo-950/50 text-indigo-200'
 					}`}
 				>
-					<span>{statusBanner.text}</span>
+					<span className="font-medium">{statusBanner.text}</span>
 					<button
 						type="button"
 						onClick={() => setStatusBanner(null)}
-						className="ml-3 opacity-75 hover:opacity-100"
+						className="ml-4 rounded-full px-2 py-0.5 text-slate-300 hover:bg-white/10 hover:text-white"
 					>
 						✕
 					</button>
 				</div>
 			)}
 
+			{/* Expandable Roster & Excel Sheet Manager */}
 			{showAddPanel && (
-				<div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 space-y-4 text-xs shadow-lg">
-					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+				<section className="rounded-3xl border border-white/[0.08] bg-[#0e1320]/95 p-5 sm:p-6 space-y-5 text-xs shadow-2xl">
+					<div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
 						<div>
 							<h2 className="text-sm font-bold text-white">
 								Class Roster &amp; Excel Sheet Import
 							</h2>
-							<p className="text-slate-400">
-								Upload an Excel spreadsheet (.xlsx / .xls / .csv) with columns Roll No, Name, Batch, and Elective.
+							<p className="text-slate-400 mt-0.5">
+								Upload an Excel sheet (.xlsx / .xls / .csv) with Roll No, Name, Batch, and Elective.
 							</p>
 						</div>
 						<button
 							type="button"
 							onClick={handleDownloadTemplate}
-							className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700 transition"
+							className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 font-medium text-slate-200 transition hover:border-indigo-400/40 hover:bg-white/[0.08]"
 						>
-							Download Sample .xlsx Template
+							↓ Sample .xlsx Template
 						</button>
 					</div>
 
-					<div className="rounded-xl border border-dashed border-indigo-500/40 bg-slate-950/80 p-4 flex flex-wrap items-center justify-between gap-3">
-						<div className="space-y-0.5">
-							<p className="font-semibold text-white">
-								Upload Excel Sheet (.xlsx, .xls, .csv)
+					<div className="rounded-2xl border border-dashed border-indigo-400/35 bg-[#090d16]/90 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+						<div className="space-y-1">
+							<p className="text-sm font-semibold text-white">
+								Import Spreadsheet (.xlsx, .xls, .csv)
 							</p>
 							<p className="text-slate-400">
 								{uploadedFileName
-									? `Last selected file: ${uploadedFileName}`
-									: 'Select your class sheet to import all student rows at once.'}
+									? `Selected file: ${uploadedFileName}`
+									: 'Pick a spreadsheet file to import student rows automatically.'}
 							</p>
 						</div>
 						<div>
@@ -738,7 +749,7 @@ export default function TeacherPortal() {
 							/>
 							<label
 								htmlFor="excel-roster-upload"
-								className="cursor-pointer inline-flex items-center rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500 transition"
+								className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2.5 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(99,102,241,0.35)] transition hover:brightness-110 active:scale-[0.98]"
 							>
 								Choose Excel File
 							</label>
@@ -747,110 +758,121 @@ export default function TeacherPortal() {
 
 					<form
 						onSubmit={handleAddSingleStudent}
-						className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-1"
+						className="grid grid-cols-1 sm:grid-cols-5 gap-2.5"
 					>
 						<input
 							type="text"
 							placeholder="Roll No (e.g. AIDS-06)"
 							value={newRoll}
 							onChange={(e) => setNewRoll(e.target.value)}
-							className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+							className="rounded-xl border border-white/10 bg-[#090d16] px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-indigo-400/60 focus:outline-none"
 						/>
 						<input
 							type="text"
 							placeholder="Student Full Name"
 							value={newName}
 							onChange={(e) => setNewName(e.target.value)}
-							className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white sm:col-span-2"
+							className="rounded-xl border border-white/10 bg-[#090d16] px-3.5 py-2.5 text-white placeholder:text-slate-500 sm:col-span-2 focus:border-indigo-400/60 focus:outline-none"
 						/>
 						<select
 							value={newBatch}
 							onChange={(e) =>
 								setNewBatch(e.target.value as 'AIDS 1' | 'AIDS 2' | 'AIDS 3')
 							}
-							className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+							className="rounded-xl border border-white/10 bg-[#090d16] px-3 py-2.5 text-white focus:border-indigo-400/60 focus:outline-none"
 						>
 							<option value="AIDS 1">AIDS 1</option>
 							<option value="AIDS 2">AIDS 2</option>
 							<option value="AIDS 3">AIDS 3</option>
 						</select>
-						<div className="flex gap-1.5">
+						<div className="flex gap-2">
 							<select
 								value={newElective}
 								onChange={(e) =>
 									setNewElective(e.target.value as 'French' | 'German')
 								}
-								className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-white flex-1"
+								className="rounded-xl border border-white/10 bg-[#090d16] px-3 py-2.5 text-white flex-1 focus:border-indigo-400/60 focus:outline-none"
 							>
 								<option value="German">German</option>
 								<option value="French">French</option>
 							</select>
 							<button
 								type="submit"
-								className="rounded-xl bg-slate-800 border border-slate-700 px-3.5 py-2 font-semibold text-white hover:bg-slate-700"
+								className="rounded-xl bg-white/10 border border-white/10 px-4 py-2.5 font-semibold text-white transition hover:bg-white/15"
 							>
 								Add
 							</button>
 						</div>
 					</form>
 
-					<div className="space-y-2 pt-3 border-t border-slate-800">
+					<div className="space-y-2.5 pt-4 border-t border-white/[0.07]">
 						<p className="text-slate-400">
-							Quick Paste Rows (<code className="text-slate-300">RollNo, Name, Batch, Elective</code>):
+							Quick Paste Rows (
+							<code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-slate-200">
+								RollNo, Name, Batch, Elective
+							</code>
+							):
 						</p>
 						<textarea
 							rows={2}
 							value={bulkCsv}
 							onChange={(e) => setBulkCsv(e.target.value)}
-							placeholder={'AIDS-01, Dheer Bajani, AIDS 1, German\nAIDS-02, Dhwiti Baria, AIDS 1, German'}
-							className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-white font-mono"
+							placeholder={
+								'AIDS-01, Dheer Bajani, AIDS 1, German\nAIDS-02, Dhwiti Baria, AIDS 1, German'
+							}
+							className="w-full rounded-2xl border border-white/10 bg-[#090d16] p-3 text-white font-mono placeholder:text-slate-600 focus:border-indigo-400/60 focus:outline-none"
 						/>
 						<button
 							type="button"
 							onClick={handleBulkImport}
-							className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700"
+							className="rounded-full border border-white/10 bg-white/[0.05] px-4 py-1.5 font-medium text-slate-200 transition hover:bg-white/[0.1]"
 						>
 							Import Pasted Rows
 						</button>
 					</div>
-				</div>
+				</section>
 			)}
 
-			<div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3 text-xs shadow-lg">
+			{/* Session Controls & Segmented Filters */}
+			<section className="rounded-3xl border border-white/[0.08] bg-[#0e1320]/90 p-4 sm:p-5 space-y-4 text-xs shadow-xl">
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<div className="flex flex-wrap items-center gap-2.5">
-						<label className="flex items-center gap-1.5">
-							<span className="text-slate-400">Subject:</span>
+						<label className="flex items-center gap-2 rounded-2xl border border-white/[0.07] bg-[#090d16]/90 px-3 py-1.5">
+							<span className="text-slate-400">Subject</span>
 							<select
 								value={selectedSubject}
 								onChange={(e) => {
 									setSelectedSubject(e.target.value);
 									setDraftSession({});
 								}}
-								className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-white"
+								className="bg-transparent font-medium text-white focus:outline-none"
 							>
 								{SUBJECT_LIST.map((s) => (
-									<option key={s} value={s}>
+									<option key={s} value={s} className="bg-[#0e1320]">
 										{s}
 									</option>
 								))}
 							</select>
 						</label>
 
-						<label className="flex items-center gap-1.5">
-							<span className="text-slate-400">Duration:</span>
+						<label className="flex items-center gap-2 rounded-2xl border border-white/[0.07] bg-[#090d16]/90 px-3 py-1.5">
+							<span className="text-slate-400">Weight</span>
 							<select
 								value={sessionHours}
 								onChange={(e) => setSessionHours(Number(e.target.value))}
-								className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-white"
+								className="bg-transparent font-medium text-white focus:outline-none"
 							>
-								<option value={1}>1 Hr (Lecture)</option>
-								<option value={2}>2 Hrs (Lab)</option>
+								<option value={1} className="bg-[#0e1320]">
+									1 Hr (Lecture)
+								</option>
+								<option value={2} className="bg-[#0e1320]">
+									2 Hrs (Lab)
+								</option>
 							</select>
 						</label>
 
-						<label className="flex items-center gap-1.5">
-							<span className="text-slate-400">Cutoff %:</span>
+						<label className="flex items-center gap-2 rounded-2xl border border-white/[0.07] bg-[#090d16]/90 px-3 py-1.5">
+							<span className="text-slate-400">Cutoff</span>
 							<input
 								type="number"
 								min={50}
@@ -859,8 +881,9 @@ export default function TeacherPortal() {
 								onChange={(e) =>
 									setThreshold(Number(e.target.value) || DEFAULT_THRESHOLD)
 								}
-								className="w-16 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white"
+								className="w-11 bg-transparent font-semibold text-white tabular-nums focus:outline-none"
 							/>
+							<span className="text-slate-500">%</span>
 						</label>
 					</div>
 
@@ -868,39 +891,40 @@ export default function TeacherPortal() {
 						<button
 							type="button"
 							onClick={handleMarkAllVisiblePresent}
-							className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700 transition"
+							className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 font-medium text-slate-200 transition hover:border-emerald-400/35 hover:bg-emerald-500/10 hover:text-emerald-200"
 						>
 							Mark Visible Present
 						</button>
 						<button
 							type="button"
 							onClick={handleCommitSession}
-							className="rounded-xl bg-indigo-600 px-3.5 py-1.5 font-semibold text-white hover:bg-indigo-500 transition"
+							className="rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 font-semibold text-white shadow-[0_8px_24px_rgba(99,102,241,0.35)] transition hover:brightness-110 active:scale-[0.98]"
 						>
-							Save Session {summaryStats.markedInDraft > 0 ? `(${summaryStats.markedInDraft})` : ''}
+							Save Session{' '}
+							{summaryStats.markedInDraft > 0 ? `(${summaryStats.markedInDraft})` : ''}
 						</button>
 					</div>
 				</div>
 
-				<div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-800">
+				<div className="flex flex-wrap items-center gap-3 pt-3.5 border-t border-white/[0.06]">
 					<input
 						type="text"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder="Search by roll number or student name..."
-						className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-white placeholder:text-slate-500 flex-1 min-w-[180px]"
+						placeholder="Search roll number or student name..."
+						className="rounded-2xl border border-white/10 bg-[#090d16]/90 px-4 py-2 text-white placeholder:text-slate-500 flex-1 min-w-[200px] focus:border-indigo-400/60 focus:outline-none"
 					/>
 
-					<div className="flex items-center gap-1 flex-wrap">
+					<div className="inline-flex items-center rounded-2xl border border-white/[0.07] bg-[#090d16]/90 p-1">
 						{['ALL', 'AIDS 1', 'AIDS 2', 'AIDS 3'].map((b) => (
 							<button
 								key={b}
 								type="button"
 								onClick={() => setBatchFilter(b)}
-								className={`rounded-lg px-2.5 py-1 font-medium transition ${
+								className={`rounded-xl px-3 py-1.5 font-medium transition ${
 									batchFilter === b
-										? 'bg-indigo-600 text-white'
-										: 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+										? 'bg-indigo-500 text-white shadow-sm'
+										: 'text-slate-400 hover:text-white'
 								}`}
 							>
 								{b === 'ALL' ? 'All Batches' : b}
@@ -908,146 +932,214 @@ export default function TeacherPortal() {
 						))}
 					</div>
 
-					<label className="flex items-center gap-1.5 text-slate-300 cursor-pointer ml-auto">
+					<label className="inline-flex items-center gap-2 rounded-2xl border border-white/[0.07] bg-[#090d16]/90 px-3.5 py-2 text-slate-300 ml-auto">
 						<input
 							type="checkbox"
 							checked={onlyDefaulters}
 							onChange={(e) => setOnlyDefaulters(e.target.checked)}
-							className="rounded border-slate-700"
+							className="rounded accent-indigo-500"
 						/>
 						Defaulters Only
 					</label>
 				</div>
-			</div>
+			</section>
 
+			{/* Student List / Empty State */}
 			{visibleStudents.length === 0 ? (
-				<div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 py-10 px-4 text-center space-y-2.5">
-					<p className="text-xs text-slate-400">
+				<div className="rounded-3xl border border-dashed border-white/10 bg-[#0e1320]/50 py-12 px-6 text-center space-y-3">
+					<p className="text-sm font-medium text-slate-300">
 						{roster.length === 0
-							? 'No students enrolled yet. Upload an Excel class sheet or add students to begin.'
-							: 'No students match the selected filters.'}
+							? 'Your class roster is empty'
+							: 'No matching students in this view'}
+					</p>
+					<p className="text-xs text-slate-500 max-w-sm mx-auto">
+						{roster.length === 0
+							? 'Upload an Excel class sheet (.xlsx / .csv) or add students manually to start marking attendance.'
+							: 'Try clearing the search box or switching batch/defaulter filters.'}
 					</p>
 					{roster.length === 0 && (
 						<button
 							type="button"
 							onClick={() => setShowAddPanel(true)}
-							className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition"
+							className="mt-1 inline-flex items-center rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-5 py-2.5 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(99,102,241,0.35)] transition hover:brightness-110"
 						>
 							Upload Excel Sheet or Add Students
 						</button>
 					)}
 				</div>
 			) : (
-				<div className="space-y-2.5">
+				<div className="space-y-2.5 tabular-nums">
 					{visibleStudents.map((stu) => {
 						const draft = draftSession[stu.id];
+						const barWidth = Math.max(0, Math.min(100, stu.subjectPct));
 						return (
 							<div
 								key={stu.id}
-								className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition ${
-									stu.isDefaulter
-										? 'border-rose-500/40 bg-rose-950/15'
-										: 'border-slate-800 bg-slate-900/75'
+								className={`group rounded-2xl border px-4 py-3.5 transition ${
+									draft === 'present'
+										? 'border-emerald-400/35 bg-emerald-950/20'
+										: draft === 'absent'
+										? 'border-rose-400/35 bg-rose-950/20'
+										: stu.isDefaulter
+										? 'border-rose-500/25 bg-[#13121d]/90 hover:border-rose-400/40'
+										: 'border-white/[0.07] bg-[#0e1320]/85 hover:border-white/15 hover:bg-[#121829]'
 								}`}
 							>
-								<div className="space-y-1 min-w-0 flex-1">
-									<div className="flex items-center gap-2 flex-wrap">
-										<span className="text-xs font-mono text-slate-400">
-											{stu.rollNo}
-										</span>
-										<span className="text-sm font-semibold text-white">
-											{stu.name}
-										</span>
-										<span className="rounded-md bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[10px] font-medium text-indigo-300">
-											{stu.batch}
-										</span>
-										<span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-											{stu.elective}
-										</span>
-										<span
-											className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-												stu.isDefaulter
-													? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-													: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-											}`}
-										>
-											{stu.isDefaulter ? 'DEFAULTER' : 'ELIGIBLE'}
-										</span>
+								<div className="flex flex-wrap items-center justify-between gap-3">
+									<div className="space-y-1.5 min-w-0 flex-1">
+										<div className="flex items-center gap-2 flex-wrap">
+											<span className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-mono text-slate-300">
+												{stu.rollNo}
+											</span>
+											<span className="text-sm font-semibold text-white">
+												{stu.name}
+											</span>
+											<span className="rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-0.5 text-[10px] font-medium text-indigo-300">
+												{stu.batch}
+											</span>
+											<span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[10px] font-medium text-slate-300">
+												{stu.elective}
+											</span>
+											<span
+												className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+													stu.isDefaulter
+														? 'border border-rose-400/30 bg-rose-500/15 text-rose-300'
+														: 'border border-emerald-400/30 bg-emerald-500/15 text-emerald-300'
+												}`}
+											>
+												{stu.isDefaulter ? 'DEFAULTER' : 'ELIGIBLE'}
+											</span>
+										</div>
+
+										<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+											<span>
+												{selectedSubject}:{' '}
+												<strong className="font-semibold text-slate-200">
+													{stu.subjStats.attended}/{stu.subjStats.total}
+												</strong>{' '}
+												(
+												<strong
+													className={
+														stu.subjectPct < threshold
+															? 'text-rose-300'
+															: 'text-emerald-300'
+													}
+												>
+													{stu.subjectPct}%
+												</strong>
+												)
+											</span>
+											<span>•</span>
+											<span>
+												Overall:{' '}
+												<strong
+													className={
+														stu.overallPct < threshold
+															? 'text-rose-300'
+															: 'text-slate-200'
+													}
+												>
+													{stu.overallPct}%
+												</strong>
+											</span>
+											{stu.isDefaulter && stu.needed > 0 && (
+												<span className="text-rose-300/90">
+													• +{stu.needed} lecture(s) needed for {threshold}%
+												</span>
+											)}
+										</div>
+
+										{/* Subtle attendance bar */}
+										<div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-white/[0.06]">
+											<div
+												className={`h-full rounded-full transition-all duration-300 ${
+													stu.subjectPct < threshold
+														? 'bg-gradient-to-r from-rose-500 to-amber-400'
+														: 'bg-gradient-to-r from-emerald-500 to-teal-300'
+												}`}
+												style={{ width: `${barWidth}%` }}
+											/>
+										</div>
 									</div>
 
-									<p className="text-xs text-slate-400">
-										{selectedSubject}:{' '}
-										<strong className="text-slate-200">
-											{stu.subjStats.attended}/{stu.subjStats.total}
-										</strong>{' '}
-										(
-										<strong
-											className={
-												stu.subjectPct < threshold
-													? 'text-rose-300'
-													: 'text-emerald-300'
+									<div className="flex items-center gap-1.5 shrink-0">
+										<button
+											type="button"
+											onClick={() =>
+												setDraftSession((prev) => ({
+													...prev,
+													[stu.id]: 'present',
+												}))
 											}
+											className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition active:scale-[0.97] ${
+												draft === 'present'
+													? 'bg-emerald-400 text-slate-950 shadow-[0_4px_16px_rgba(52,211,153,0.35)]'
+													: 'border border-emerald-400/25 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+											}`}
 										>
-											{stu.subjectPct}%
-										</strong>
-										) • Overall:{' '}
-										<strong
-											className={
-												stu.overallPct < threshold
-													? 'text-rose-300'
-													: 'text-slate-200'
+											Present
+										</button>
+										<button
+											type="button"
+											onClick={() =>
+												setDraftSession((prev) => ({
+													...prev,
+													[stu.id]: 'absent',
+												}))
 											}
+											className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition active:scale-[0.97] ${
+												draft === 'absent'
+													? 'bg-rose-500 text-white shadow-[0_4px_16px_rgba(244,63,94,0.35)]'
+													: 'border border-rose-400/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+											}`}
 										>
-											{stu.overallPct}%
-										</strong>
-										{stu.isDefaulter && stu.needed > 0 && (
-											<span className="text-rose-300/90">
-												{' '}
-												• Needs {stu.needed} lecture(s) in {selectedSubject} for {threshold}%
-											</span>
-										)}
-									</p>
-								</div>
-
-								<div className="flex items-center gap-1.5 shrink-0">
-									<button
-										type="button"
-										onClick={() =>
-											setDraftSession((prev) => ({ ...prev, [stu.id]: 'present' }))
-										}
-										className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-											draft === 'present'
-												? 'bg-emerald-500 text-slate-950'
-												: 'bg-emerald-950/60 border border-emerald-700/40 text-emerald-300 hover:bg-emerald-900'
-										}`}
-									>
-										Present
-									</button>
-									<button
-										type="button"
-										onClick={() =>
-											setDraftSession((prev) => ({ ...prev, [stu.id]: 'absent' }))
-										}
-										className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-											draft === 'absent'
-												? 'bg-rose-500 text-white'
-												: 'bg-rose-950/60 border border-rose-700/40 text-rose-300 hover:bg-rose-900'
-										}`}
-									>
-										Absent
-									</button>
-									<button
-										type="button"
-										onClick={() => handleRemoveStudent(stu.id, stu.name)}
-										title={`Remove ${stu.name}`}
-										className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-400 hover:text-rose-300 hover:border-rose-700/50 transition"
-									>
-										✕
-									</button>
+											Absent
+										</button>
+										<button
+											type="button"
+											onClick={() => handleRemoveStudent(stu.id, stu.name)}
+											title={`Remove ${stu.name}`}
+											className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-2.5 py-2 text-xs text-slate-400 transition hover:border-rose-400/35 hover:bg-rose-500/10 hover:text-rose-300"
+										>
+											✕
+										</button>
+									</div>
 								</div>
 							</div>
 						);
 					})}
+				</div>
+			)}
+
+			{/* Floating App-Style Action Dock when marks are pending */}
+			{summaryStats.markedInDraft > 0 && (
+				<div className="fixed inset-x-0 bottom-4 z-40 px-4">
+					<div className="mx-auto flex max-w-3xl items-center justify-between gap-4 rounded-2xl border border-indigo-400/30 bg-[#111728]/95 px-4 py-3 shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+						<div className="text-xs tabular-nums">
+							<span className="font-semibold text-white">
+								{summaryStats.markedInDraft} student(s) marked
+							</span>{' '}
+							<span className="text-slate-400">
+								for {selectedSubject} ({sessionHours}h)
+							</span>
+						</div>
+						<div className="flex items-center gap-2">
+							<button
+								type="button"
+								onClick={() => setDraftSession({})}
+								className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/[0.08]"
+							>
+								Reset
+							</button>
+							<button
+								type="button"
+								onClick={handleCommitSession}
+								className="rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(99,102,241,0.4)] transition hover:brightness-110"
+							>
+								Save Session
+							</button>
+						</div>
+					</div>
 				</div>
 			)}
 		</div>
